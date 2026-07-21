@@ -1,7 +1,7 @@
 import * as paymentRepo from './orderPayment.repository.js';
-import { createFedapayCheckout } from './gateways/fedapay.gateway.js';
-import { createCinetpayCheckout } from './gateways/cinetpay.gateway.js';
-import { createCryptoCheckout, listAvailableCurrencies } from './gateways/nowpayments.gateway.js';
+import { createFedapayCheckout, verifyFedapayTransaction } from './gateways/fedapay.gateway.js';
+import { createCinetpayCheckout, verifyCinetpayTransaction } from './gateways/cinetpay.gateway.js';
+import { createCryptoCheckout, listAvailableCurrencies, verifyIpnSignature } from './gateways/nowpayments.gateway.js';
 import { AppError, NotFoundError, ValidationError } from '../core/errors/AppError.js';
 
 const VALID_PROVIDERS = ['fedapay', 'cinetpay', 'crypto'];
@@ -68,15 +68,17 @@ const FEDAPAY_STATUS_MAP = {
   refunded: 'refunded',
 };
 
+// Le body du webhook sert uniquement à savoir QUELLE transaction vérifier —
+// jamais à décider directement du statut. Le vrai statut vient toujours de l'API FedaPay.
 export async function handleFedapayWebhook(event) {
   const transactionId = String(event?.transaction?.id || event?.data?.id || '');
-  const status = event?.transaction?.status || event?.data?.status || '';
   if (!transactionId) return;
 
   const payment = await paymentRepo.findPaymentByReference(transactionId);
   if (!payment) return;
 
-  const newStatus = FEDAPAY_STATUS_MAP[status];
+  const realStatus = await verifyFedapayTransaction(transactionId);
+  const newStatus = FEDAPAY_STATUS_MAP[realStatus];
   if (!newStatus) return;
 
   if (newStatus === 'approved') {
@@ -87,25 +89,30 @@ export async function handleFedapayWebhook(event) {
   }
 }
 
+// Idem : le cpm_trans_id du body sert à identifier la transaction, le vrai statut vient de l'API CinetPay
 export async function handleCinetpayWebhook(body) {
-  const { cpm_trans_id, cpm_result } = body;
+  const { cpm_trans_id } = body;
   if (!cpm_trans_id) return;
 
   const payment = await paymentRepo.findPaymentByReference(cpm_trans_id);
   if (!payment) return;
 
-  if (cpm_result === '00') {
+  const realStatus = await verifyCinetpayTransaction(cpm_trans_id);
+
+  if (realStatus === 'ACCEPTED') {
     const order = await paymentRepo.findOrderById(payment.order_id);
     if (order) await paymentRepo.approvePaymentAndOrder(payment, order, body, 'CinetPay');
-  } else {
+  } else if (realStatus === 'REFUSED') {
     await paymentRepo.declinePayment(payment.id, body);
   }
+  // autres statuts CinetPay (en attente...) : pas d'action
 }
 
 // NOWPayments : statuts possibles = waiting, confirming, confirmed, sending, partially_paid, finished, failed, refunded, expired
 const NOWPAYMENTS_APPROVED_STATUSES = ['finished', 'confirmed'];
 const NOWPAYMENTS_FAILED_STATUSES = ['failed', 'expired', 'refunded'];
 
+// Ici la signature HMAC est vérifiée en amont, dans le controller, avant d'appeler cette fonction
 export async function handleNowpaymentsWebhook(body) {
   const paymentId = String(body?.payment_id || '');
   const status = body?.payment_status || '';
@@ -120,5 +127,4 @@ export async function handleNowpaymentsWebhook(body) {
   } else if (NOWPAYMENTS_FAILED_STATUSES.includes(status)) {
     await paymentRepo.declinePayment(payment.id, body);
   }
-  // autres statuts (waiting, confirming, sending) : pas d'action, en attente de confirmation blockchain
 }

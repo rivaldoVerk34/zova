@@ -36,13 +36,6 @@ import productsRoutes     from './routes/products.js';
 import categoriesRoutes from './routes/categories.js';
 import cartRoutes         from './routes/cart.js';
 import ordersRoutes       from './routes/orders.js';
-const app        = express();
-const httpServer = createServer(app);
-const io         = new SocketIO(httpServer, {
-  cors: { origin: '*', methods: ['GET', 'POST'] }
-});
-const PORT       = process.env.PORT || 3000;
-
 // ==========================================
 // CORS - CONFIGURATION CORRIGÉE
 // ==========================================
@@ -66,6 +59,22 @@ const allowedOrigins = [...new Set([...baseOrigins, ...envOrigins])];
 
 console.log('🔍 [CORS DEBUG] Origines autorisées:', allowedOrigins);
 console.log('🔍 [CORS DEBUG] Mode:', isDev ? 'DEVELOPMENT' : 'PRODUCTION');
+
+const app        = express();
+const httpServer = createServer(app);
+const io         = new SocketIO(httpServer, {
+  cors: {
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      if (isDev && /^http:\/\/localhost:\d+$/.test(origin)) return callback(null, true);
+      callback(new Error(`Socket.IO CORS bloqué: ${origin}`));
+    },
+    methods: ['GET', 'POST'],
+    credentials: true,
+  }
+});
+const PORT       = process.env.PORT || 3000;
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -91,6 +100,9 @@ app.options('*', cors());
 
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(compression());
+app.use('/api/v1/payments/webhook/nowpayments', express.json({
+  verify: (req, res, buf) => { req.rawBody = JSON.parse(buf.toString()); }
+}));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));

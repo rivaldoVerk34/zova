@@ -28,7 +28,6 @@ export async function createFedapayCheckout({ order, user }) {
     customer,
   };
 
-
   try {
     const transaction = await Transaction.create(payload);
     const token = await transaction.generateToken();
@@ -37,4 +36,10 @@ export async function createFedapayCheckout({ order, user }) {
     console.error('❌ Erreur FedaPay Transaction:', JSON.stringify({ message: error?.message, errorMessage: error?.errorMessage, errors: error?.errors, httpStatus: error?.httpStatus }, null, 2));
     throw error;
   }
+}
+
+// Ne jamais faire confiance au body du webhook : on revérifie le statut réel via l'API FedaPay
+export async function verifyFedapayTransaction(transactionId) {
+  const transaction = await Transaction.retrieve(transactionId);
+  return transaction.status;
 }

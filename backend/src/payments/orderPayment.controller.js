@@ -1,4 +1,5 @@
 import * as orderPaymentService from './orderPayment.service.js';
+import { verifyIpnSignature } from './gateways/nowpayments.gateway.js';
 
 export async function initiate(req, res, next) {
   try {
@@ -48,6 +49,14 @@ export async function listCryptoCurrencies(req, res, next) {
 
 export async function nowpaymentsWebhook(req, res) {
   try {
+    const signature = req.headers['x-nowpayments-sig'];
+    const rawBody = req.rawBody || req.body;
+
+    if (!verifyIpnSignature(rawBody, signature)) {
+      console.error('NOWPayments webhook: signature invalide ou manquante');
+      return res.sendStatus(401);
+    }
+
     await orderPaymentService.handleNowpaymentsWebhook(req.body);
     res.sendStatus(200);
   } catch (err) {

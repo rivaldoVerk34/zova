@@ -28,3 +28,13 @@ export async function createCinetpayCheckout({ order, user, method }) {
 
   return { checkoutUrl: data.data.payment_url, reference: transactionId };
 }
+
+// Ne jamais faire confiance au body du webhook : on revérifie le statut réel via l'API CinetPay
+export async function verifyCinetpayTransaction(transactionId) {
+  const { data } = await axios.post(`${CINETPAY_BASE_URL}/payment/check`, {
+    apikey: CINETPAY_API_KEY,
+    site_id: CINETPAY_SITE_ID,
+    transaction_id: transactionId,
+  });
+  return data.data?.status;
+}

@@ -18,9 +18,9 @@ export function generateTokens(user) {
 }
 
 export function verifyAccessToken(token) {
-  return jwt.verify(token, process.env.JWT_PRIVATE_KEY);
+  return jwt.verify(token, process.env.JWT_PRIVATE_KEY, { algorithms: ['HS256'] });
 }
 
 export function verifyRefreshToken(token) {
-  return jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+  return jwt.verify(token, process.env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
 }
