@@ -1,0 +1,217 @@
+import 'dotenv/config';
+import express          from 'express';
+import helmet           from 'helmet';
+import cors             from 'cors';
+import compression      from 'compression';
+import morgan           from 'morgan';
+import { createServer } from 'http';
+import { Server as SocketIO } from 'socket.io';
+
+import { connectDB }    from './config/database.js';
+import { connectRedis } from './config/redis.js';
+import { startScoringWorker } from './videos/videoScoring.worker.js';
+import { startSessionCleanupWorker } from './auth/sessionCleanup.worker.js';
+import { startAuctionClosingWorker } from './auctions/auctionClosing.worker.js';
+import { rateLimiter }  from './middleware/rateLimiter.js';
+import { errorHandler, notFound } from './middleware/errorHandler.js';
+
+import authRoutes         from './auth/auth.routes.js';
+import userRoutes         from './users/users.routes.js';
+import videoRoutes        from './videos/videos.routes.js';
+import commerceRoutes     from './commerce/commerce.routes.js';
+import socialRoutes       from './social/social.routes.js';
+import liveRoutes         from './live/live.routes.js';
+import paymentRoutes      from './payments/payments.routes.js';
+import reviewRoutes       from './reviews/reviews.routes.js';
+import assistantRoutes    from './assistant/assistant.routes.js';
+import notificationRoutes from './notifications/notifications.routes.js';
+import messageRoutes      from './messages/messages.routes.js';
+import auctionRoutes      from './auctions/auction.routes.js';
+import trustRoutes        from './trust/trust.routes.js';
+import ambassadorRoutes   from './ambassador/ambassador.routes.js';
+import charitiesRoutes    from './charities/charities.routes.js';
+import impactRoutes         from './impact/impact.routes.js';
+import groupOrdersRoutes  from './group_orders/group_orders.routes.js';
+import productsRoutes     from './routes/products.js';
+import categoriesRoutes from './routes/categories.js';
+import cartRoutes         from './routes/cart.js';
+import ordersRoutes       from './routes/orders.js';
+const app        = express();
+const httpServer = createServer(app);
+const io         = new SocketIO(httpServer, {
+  cors: { origin: '*', methods: ['GET', 'POST'] }
+});
+const PORT       = process.env.PORT || 3000;
+
+// ==========================================
+// CORS - CONFIGURATION CORRIGÉE
+// ==========================================
+
+const isDev = !process.env.NODE_ENV || process.env.NODE_ENV === 'development';
+
+const baseOrigins = [
+  'http://localhost:3000',
+  'http://localhost:50035',
+  'http://localhost:49784',
+  'http://localhost:61544',
+  'http://localhost:62499',
+  'http://127.0.0.1:3000',
+];
+
+const envOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
+  : [];
+
+const allowedOrigins = [...new Set([...baseOrigins, ...envOrigins])];
+
+console.log('🔍 [CORS DEBUG] Origines autorisées:', allowedOrigins);
+console.log('🔍 [CORS DEBUG] Mode:', isDev ? 'DEVELOPMENT' : 'PRODUCTION');
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    if (isDev && /^http:\/\/localhost:\d+$/.test(origin)) {
+      console.log(`[CORS] Auto-autorisé (dev): ${origin}`);
+      return callback(null, true);
+    }
+    console.error(`[500] CORS bloqué: ${origin}`);
+    callback(new Error(`CORS bloqué: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Device-ID', 'X-Device-Type'],
+}));
+
+app.options('*', cors());
+
+// ==========================================
+// MIDDLEWARES STANDARD
+// ==========================================
+
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+app.use(compression());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(morgan('dev'));
+
+app.use('/api/', rateLimiter.general);
+app.use('/api/v1/auth/', rateLimiter.auth);
+
+// ==========================================
+// WEBSOCKET
+// ==========================================
+
+io.on('connection', (socket) => {
+  console.log('🔌 Socket connecté:', socket.id);
+
+  socket.on('join', (userId) => {
+    socket.join(`user:${userId}`);
+    console.log(`👤 User ${userId} rejoint sa room`);
+  });
+
+  socket.on('join_conversation', (convId) => {
+    socket.join(`conv:${convId}`);
+  });
+
+  socket.on('typing', ({ conversationId, userId }) => {
+    socket.to(`conv:${conversationId}`).emit('typing', { userId });
+  });
+
+  socket.on('stop_typing', ({ conversationId, userId }) => {
+    socket.to(`conv:${conversationId}`).emit('stop_typing', { userId });
+  });
+
+  socket.on('disconnect', () => {
+    console.log('🔌 Socket déconnecté:', socket.id);
+  });
+});
+
+app.set('io', io);
+
+// ==========================================
+// ROUTES
+// ==========================================
+
+app.get('/health', (_req, res) => res.json({
+  status: 'ok',
+  version: '1.0.0',
+  env: process.env.NODE_ENV || 'development',
+  time: new Date().toISOString(),
+}));
+
+app.use('/api/v1/auth',          authRoutes);
+app.use('/api/v1/users',         userRoutes);
+app.use('/api/v1/videos',        videoRoutes);
+app.use('/api/v1/commerce',      commerceRoutes);
+app.use('/api/v1/auctions',       auctionRoutes);
+app.use('/api/v1/trust',          trustRoutes);
+app.use('/api/v1/ambassador',      ambassadorRoutes);
+app.use('/api/v1/charities',       charitiesRoutes);
+app.use('/api/v1/impact',         impactRoutes);
+app.use('/api/v1/group-orders',    groupOrdersRoutes);
+app.use('/api/v1/social',        socialRoutes);
+app.use('/api/v1/live',          liveRoutes);
+app.use('/api/v1/payments',      paymentRoutes);
+app.use('/api/v1/reviews',       reviewRoutes);
+app.use('/api/v1/assistant',     assistantRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/messages',      messageRoutes);
+app.use('/api/v1/products',      productsRoutes);
+app.use('/api/v1/categories',    categoriesRoutes);
+app.use('/api/v1/cart',          cartRoutes);
+app.use('/api/v1/orders',        ordersRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
+
+// ==========================================
+// GESTION ERREURS
+// ==========================================
+
+process.on('uncaughtException', (err) => {
+  console.error('💥 Erreur non capturée:', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('💥 Promesse rejetée:', reason);
+});
+
+// ==========================================
+// DÉMARRAGE
+// ==========================================
+
+async function bootstrap() {
+  let services = { db: false, redis: false };
+
+  try {
+    await connectDB();
+    console.log('✅ PostgreSQL connecté');
+    services.db = true;
+    startSessionCleanupWorker();
+    startAuctionClosingWorker();
+  } catch (err) {
+    console.error('❌ PostgreSQL:', err.message);
+    if (process.env.NODE_ENV === 'production') process.exit(1);
+  }
+
+  try {
+    await connectRedis();
+    console.log('✅ Redis connecté');
+    services.redis = true;
+    startScoringWorker();
+  } catch (err) {
+    console.log('⚠️  Redis indisponible:', err.message);
+    console.log('   → Cache désactivé');
+  }
+
+  httpServer.listen(PORT, () => {
+    console.log(`\n🚀 ZOVA API      → http://localhost:${PORT}`);
+    console.log(`📋 Health check  → http://localhost:${PORT}/health`);
+    console.log(`💾 Database      → ${services.db ? 'ONLINE ✅' : 'OFFLINE ❌'}`);
+    console.log(`⚡ Redis         → ${services.redis ? 'ONLINE ✅' : 'OFFLINE ⚠️'}`);
+    console.log(`🌍 Environment   → ${process.env.NODE_ENV || 'development'}\n`);
+  });
+}
+
+bootstrap();

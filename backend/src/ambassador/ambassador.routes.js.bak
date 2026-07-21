@@ -1,0 +1,82 @@
+import express from 'express';
+import { db } from '../config/database.js';
+import { authenticate } from '../middleware/authenticate.js';
+
+const router = express.Router();
+
+// GET /api/v1/ambassador/me — Mon profil ambassadeur
+router.get('/me', authenticate, async (req, res, next) => {
+  try {
+    let { rows } = await db.query('SELECT * FROM ambassador_stats WHERE user_id = $1', [req.user.id]);
+    
+    if (!rows[0]) {
+      const code = await db.query('SELECT generate_referral_code($1) as code', [req.user.username]);
+      const insert = await db.query(`
+        INSERT INTO ambassador_stats (user_id, referral_code) VALUES ($1,$2) RETURNING *
+      `, [req.user.id, code.rows[0].code]);
+      rows = insert.rows;
+    }
+
+    const commissions = await db.query(`
+      SELECT ac.*, u.username as referred_username
+      FROM ambassador_commissions ac
+      JOIN users u ON u.id = ac.referred_user_id
+      WHERE ac.ambassador_id = $1
+      ORDER BY ac.created_at DESC LIMIT 10
+    `, [req.user.id]);
+
+    const referrals = await db.query(`
+      SELECT r.*, u.username as referred_username, u.created_at as joined_at
+      FROM referrals r
+      JOIN users u ON u.id = r.referred_id
+      WHERE r.referrer_id = $1
+      ORDER BY r.created_at DESC LIMIT 20
+    `, [req.user.id]);
+
+    res.json({ success: true, data: { ...rows[0], commissions: commissions.rows, referrals: referrals.rows } });
+  } catch (err) { next(err); }
+});
+
+// POST /api/v1/ambassador/use-code — Utiliser un code de parrainage
+router.post('/use-code', authenticate, async (req, res, next) => {
+  try {
+    const { code } = req.body;
+    const ambassador = await db.query('SELECT * FROM ambassador_stats WHERE UPPER(referral_code) = UPPER($1)', [code]);
+    if (!ambassador.rows[0]) return res.status(404).json({ success: false, error: { message: 'Code invalide' } });
+    if (ambassador.rows[0].user_id === req.user.id) return res.status(400).json({ success: false, error: { message: 'Tu ne peux pas utiliser ton propre code' } });
+
+    const existing = await db.query('SELECT id FROM referrals WHERE referred_id = $1', [req.user.id]);
+    if (existing.rows[0]) return res.status(400).json({ success: false, error: { message: 'Tu as déjà utilisé un code de parrainage' } });
+
+    await db.query(`
+      INSERT INTO referrals (referrer_id, referred_id, referral_code, status, activated_at)
+      VALUES ($1,$2,$3,'active',NOW())
+    `, [ambassador.rows[0].user_id, req.user.id, code]);
+
+    await db.query(`
+      UPDATE ambassador_stats SET total_referrals = total_referrals + 1, active_referrals = active_referrals + 1, updated_at = NOW()
+      WHERE user_id = $1
+    `, [ambassador.rows[0].user_id]);
+
+    await db.query('SELECT update_ambassador_tier($1)', [ambassador.rows[0].user_id]);
+
+    res.json({ success: true, message: 'Code appliqué ! Tu as rejoint le réseau ZOVA.' });
+  } catch (err) { next(err); }
+});
+
+// GET /api/v1/ambassador/leaderboard
+router.get('/leaderboard', async (req, res, next) => {
+  try {
+    const { rows } = await db.query(`
+      SELECT as2.referral_code, as2.tier, as2.total_referrals, as2.total_commission,
+             u.username, u.id as user_id
+      FROM ambassador_stats as2
+      JOIN users u ON u.id = as2.user_id
+      ORDER BY as2.total_commission DESC, as2.total_referrals DESC
+      LIMIT 20
+    `);
+    res.json({ success: true, data: rows });
+  } catch (err) { next(err); }
+});
+
+export default router;

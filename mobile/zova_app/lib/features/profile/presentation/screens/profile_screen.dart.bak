@@ -1,0 +1,603 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/api/zova_api.dart';
+
+class ProfileScreen extends ConsumerStatefulWidget {
+  const ProfileScreen({super.key});
+  @override ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabCtrl;
+  Map<String,dynamic>? _profile;
+  List<dynamic> _videos = [];
+  Map<String,dynamic>? _wallet;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 3, vsync: this);
+    _load();
+  }
+
+  @override
+  void dispose() { _tabCtrl.dispose(); super.dispose(); }
+
+  Future<void> _load() async {
+    try {
+      final api  = ref.read(zovaApiProvider);
+      final user = ref.read(authStateProvider);
+      final results = await Future.wait([
+        api.getMyProfile().catchError((_) => <String,dynamic>{}),
+        api.getUserVideos(user?.username ?? '').catchError((_) => <dynamic>[]),
+        api.getWallet().catchError((_) => <String,dynamic>{}),
+      ]);
+      if (mounted) setState(() {
+        _profile = results[0] as Map<String,dynamic>?;
+        _videos  = (results[1] as List?) ?? [];
+        _wallet  = results[2] as Map<String,dynamic>?;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authStateProvider);
+    if (user == null) return const Scaffold(
+      backgroundColor: ZovaColors.bg1,
+      body: Center(child: CircularProgressIndicator(color: ZovaColors.primary)),
+    );
+
+    if (_loading) return const Scaffold(
+      backgroundColor: ZovaColors.bg1,
+      body: Center(child: CircularProgressIndicator(color: ZovaColors.primary, strokeWidth: 2)),
+    );
+
+    return Scaffold(
+      backgroundColor: ZovaColors.bg1,
+      body: NestedScrollView(
+        headerSliverBuilder: (ctx, _) => [
+  SliverPersistentHeader(
+    pinned: false,
+    delegate: _ProfileSliverHeader(
+      user: user, profile: _profile, wallet: _wallet,
+      onEdit: _showEditSheet,
+      onLogout: () => ref.read(authStateProvider.notifier).logout(),
+    ),
+  ),
+  SliverPersistentHeader(
+    pinned: true,
+    delegate: _TabDelegate(
+      TabBar(
+        controller: _tabCtrl,
+        indicatorColor: ZovaColors.primary,
+        indicatorWeight: 2,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelColor: Colors.white,
+        unselectedLabelColor: ZovaColors.text3Dark,
+        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        tabs: const [
+          Tab(icon: Icon(Icons.grid_on_rounded, size: 20)),
+          Tab(icon: Icon(Icons.shopping_bag_outlined, size: 20)),
+          Tab(icon: Icon(Icons.bar_chart_rounded, size: 20)),
+        ],
+      ),
+    ),
+  ),
+],
+        body: TabBarView(
+          controller: _tabCtrl,
+          children: [
+            _VideosTab(videos: _videos),
+            _ShopTab(),
+            _ActivityTab(profile: _profile),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditSheet() => showModalBottomSheet(
+    context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+    builder: (_) => _EditSheet(profile: _profile, onSave: (_) { Navigator.pop(context); _load(); }),
+  );
+}
+
+// ── Sliver Header ─────────────────────────────────────────────
+class _ProfileSliverHeader extends SliverPersistentHeaderDelegate {
+  final AuthUser user;
+  final Map<String,dynamic>? profile, wallet;
+  final VoidCallback onEdit, onLogout;
+
+  const _ProfileSliverHeader({
+    required this.user, required this.profile, required this.wallet,
+    required this.onEdit, required this.onLogout,
+  });
+
+  double get _headerHeight => 420.0;
+
+  @override double get minExtent => _headerHeight;
+  @override double get maxExtent => _headerHeight;
+  @override bool shouldRebuild(_) => true;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final followers = int.tryParse(profile?['followers_count']?.toString() ?? '0') ?? 0;
+    final following = int.tryParse(profile?['following_count']?.toString() ?? '0') ?? 0;
+    final videos    = int.tryParse(profile?['videos_count']?.toString()    ?? '0') ?? 0;
+    final bio       = profile?['bio'] as String? ?? 'Créateur ZOVA 🚀';
+    final balance   = double.tryParse(wallet?['balance']?.toString() ?? '0') ?? 0;
+    final avatar    = profile?['avatar_url'] as String?;
+    final top       = MediaQuery.of(context).padding.top;
+
+    return Container(
+      color: ZovaColors.bg1,
+      child: Column(children: [
+        // Cover + Avatar
+        Stack(clipBehavior: Clip.none, children: [
+          // Cover photo
+          Container(
+            height: 140 + top,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF1a0533), Color(0xFF0d1a2e), Color(0xFF080810)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+              ),
+            ),
+            child: Stack(children: [
+              // Motif décoratif
+              Positioned(top: -30, right: -30, child: Container(
+                width: 180, height: 180,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [ZovaColors.primary.withOpacity(0.2), Colors.transparent]),
+                ),
+              )),
+              Positioned(bottom: -20, left: -20, child: Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [ZovaColors.secondary.withOpacity(0.15), Colors.transparent]),
+                ),
+              )),
+            ]),
+          ),
+
+          // Actions header
+          Positioned(top: top + 12, left: 16, right: 16, child: Row(children: [
+            const Spacer(),
+            _IconBtn(Icons.share_outlined, () {}),
+            const SizedBox(width: 8),
+            _IconBtn(Icons.more_horiz_rounded, () => _showMenu(context)),
+          ])),
+
+          // Avatar flottant
+          Positioned(
+            bottom: -44, left: 16,
+            child: Container(
+              width: 90, height: 90,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: ZovaColors.bg1, width: 3),
+                boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.3), blurRadius: 20)],
+              ),
+              child: ClipOval(child: avatar != null
+                ? Image.network(avatar, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _avatarFallback())
+                : _avatarFallback()),
+            ),
+          ),
+        ]),
+
+        // Info zone
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 52, 16, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Nom + badge
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Text('@${user.username}',
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                  if (user.isVerified) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 18),
+                  ],
+                  if (user.isCreator) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(8)),
+                      child: const Text('Créateur', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 3),
+                Text(bio, style: TextStyle(color: ZovaColors.text2Dark, fontSize: 12, height: 1.4),
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              ])),
+            ]),
+
+            const SizedBox(height: 14),
+
+            // Stats
+            Row(children: [
+              _Stat(_fmt(videos),    'Vidéos'),
+              _divider(),
+              _Stat(_fmt(followers), 'Abonnés'),
+              _divider(),
+              _Stat(_fmt(following), 'Abonnements'),
+              if (balance > 0) ...[
+                _divider(),
+                _Stat('\$${balance.toStringAsFixed(0)}', 'Revenus'),
+              ],
+            ]),
+
+            const SizedBox(height: 14),
+
+            // Boutons
+            Row(children: [
+              Expanded(child: GestureDetector(
+                onTap: onEdit,
+                child: Container(height: 36,
+                  decoration: BoxDecoration(
+                    color: ZovaColors.bg3, borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: ZovaColors.bg4)),
+                  child: const Center(child: Text('Modifier', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
+                ),
+              )),
+              const SizedBox(width: 8),
+              Expanded(child: GestureDetector(
+                onTap: () {},
+                child: Container(height: 36,
+                  decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(10)),
+                  child: const Center(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.videocam_rounded, color: Colors.white, size: 15),
+                    SizedBox(width: 5),
+                    Text('Créer', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                  ])),
+                ),
+              )),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () {},
+                child: Container(width: 36, height: 36,
+                  decoration: BoxDecoration(color: ZovaColors.bg3, borderRadius: BorderRadius.circular(10), border: Border.all(color: ZovaColors.bg4)),
+                  child: const Icon(Icons.person_add_outlined, color: Colors.white, size: 17)),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _avatarFallback() => Container(
+    decoration: const BoxDecoration(gradient: ZovaColors.gradientPrimary),
+    child: Center(child: Text(user.username[0].toUpperCase(),
+      style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: Colors.white, fontFamily: 'Syne'))),
+  );
+
+  Widget _divider() => Container(width: 1, height: 28, color: ZovaColors.bg4, margin: const EdgeInsets.symmetric(horizontal: 16));
+
+  String _fmt(int n) {
+    if (n >= 1000000) return '${(n/1000000).toStringAsFixed(1)}M';
+    if (n >= 1000)    return '${(n/1000).toStringAsFixed(1)}K';
+    return '$n';
+  }
+
+  void _showMenu(BuildContext context) => showModalBottomSheet(
+    context: context, backgroundColor: Colors.transparent,
+    builder: (_) => Container(
+      decoration: const BoxDecoration(color: ZovaColors.bg2, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 40, height: 4, decoration: BoxDecoration(color: ZovaColors.bg4, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(height: 20),
+        _MenuRow(Icons.workspace_premium_rounded, 'Programme Ambassadeur', () { Navigator.pop(context); context.push('/ambassador'); }),
+        _MenuRow(Icons.favorite_rounded, 'Faire un don 💝', () { Navigator.pop(context); context.push('/charities'); }, color: const Color(0xFFFF6B6B)),
+        _MenuRow(Icons.group_rounded, 'Tontine Digitale 🤝', () { Navigator.pop(context); context.push('/tontines'); }, color: const Color(0xFF00D4AA)),
+        _MenuRow(Icons.bar_chart_rounded, 'Impact ZOVA 🌍', () { Navigator.pop(context); context.push('/impact'); }, color: ZovaColors.primary),
+        _MenuRow(Icons.settings_outlined,      'Paramètres',        () {}),
+        _MenuRow(Icons.notifications_outlined, 'Notifications',     () {}),
+        _MenuRow(Icons.privacy_tip_outlined,   'Confidentialité',   () {}),
+        _MenuRow(Icons.help_outline_rounded,   'Centre d\'aide',    () {}),
+        const Divider(color: ZovaColors.bg4, height: 24),
+        _MenuRow(Icons.logout_rounded,         'Se déconnecter',    onLogout, color: ZovaColors.error),
+      ]),
+    ),
+  );
+}
+
+class _IconBtn extends StatelessWidget {
+  final IconData icon; final VoidCallback onTap;
+  const _IconBtn(this.icon, this.onTap);
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(width: 36, height: 36,
+      decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white12)),
+      child: Icon(icon, color: Colors.white, size: 18)),
+  );
+}
+
+class _Stat extends StatelessWidget {
+  final String value, label;
+  const _Stat(this.value, this.label);
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+    const SizedBox(height: 2),
+    Text(label, style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+  ]);
+}
+
+class _MenuRow extends StatelessWidget {
+  final IconData icon; final String label; final VoidCallback onTap; final Color? color;
+  const _MenuRow(this.icon, this.label, this.onTap, {this.color});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: () { Navigator.pop(context); onTap(); },
+    child: Padding(padding: const EdgeInsets.symmetric(vertical: 13),
+      child: Row(children: [
+        Icon(icon, color: color ?? ZovaColors.text2Dark, size: 20),
+        const SizedBox(width: 14),
+        Text(label, style: TextStyle(color: color ?? Colors.white, fontSize: 15)),
+        const Spacer(),
+        Icon(Icons.arrow_forward_ios_rounded, color: ZovaColors.text3Dark, size: 14),
+      ])),
+  );
+}
+
+// ── Tab delegate ──────────────────────────────────────────────
+class _TabDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tab;
+  const _TabDelegate(this.tab);
+  @override double get minExtent => tab.preferredSize.height;
+  @override double get maxExtent => tab.preferredSize.height;
+  @override bool shouldRebuild(_) => false;
+  @override
+  Widget build(_, __, ___) => Container(
+    color: ZovaColors.bg1,
+    child: tab,
+  );
+}
+
+// ── Vidéos Tab ────────────────────────────────────────────────
+class _VideosTab extends StatelessWidget {
+  final List<dynamic> videos;
+  const _VideosTab({required this.videos});
+
+  @override
+  Widget build(BuildContext context) {
+    if (videos.isEmpty) return Center(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('🎬', style: TextStyle(fontSize: 56)),
+      const SizedBox(height: 16),
+      const Text('Aucune vidéo', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Text('Publie ta première vidéo !', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 13)),
+      const SizedBox(height: 20),
+      GestureDetector(
+        onTap: () {},
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(12)),
+          child: const Text('Créer une vidéo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    ])));
+
+    return GridView.builder(
+      padding: EdgeInsets.zero,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3, crossAxisSpacing: 1, mainAxisSpacing: 1, childAspectRatio: 0.75,
+      ),
+      itemCount: videos.length,
+      itemBuilder: (_, i) {
+        final v     = videos[i] as Map<String,dynamic>;
+        final thumb = v['thumbnail_url'] as String?;
+        final views = int.tryParse(v['views_count']?.toString() ?? '0') ?? 0;
+        return GestureDetector(
+          onTap: () {},
+          child: Stack(fit: StackFit.expand, children: [
+            thumb != null
+              ? Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallback(i))
+              : _fallback(i),
+            // Gradient bas
+            const DecoratedBox(decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [Colors.transparent, Color(0xAA000000)],
+                begin: Alignment.topCenter, end: Alignment.bottomCenter),
+            )),
+            // Compteur vues
+            Positioned(bottom: 5, left: 5, child: Row(children: [
+              const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 13),
+              const SizedBox(width: 2),
+              Text(_fmt(views), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600,
+                shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
+            ])),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _fallback(int i) {
+    final grads = [
+      [const Color(0xFF1a0533), const Color(0xFF0d1a2e)],
+      [const Color(0xFF0d2a1a), const Color(0xFF1a1a0d)],
+      [const Color(0xFF2a0d1a), const Color(0xFF1a0533)],
+    ];
+    return Container(
+      decoration: BoxDecoration(gradient: LinearGradient(colors: grads[i % 3], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+      child: const Center(child: Icon(Icons.play_circle_outline_rounded, color: Colors.white24, size: 32)),
+    );
+  }
+
+  String _fmt(int n) => n >= 1000000 ? '${(n/1000000).toStringAsFixed(1)}M' : n >= 1000 ? '${(n/1000).toStringAsFixed(1)}K' : '$n';
+}
+
+// ── Shop Tab ──────────────────────────────────────────────────
+class _ShopTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    Text('🛍️', style: TextStyle(fontSize: 48)),
+    SizedBox(height: 12),
+    Text('Ta boutique', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+    SizedBox(height: 4),
+    Text('Vends tes produits directement', style: TextStyle(color: Colors.grey, fontSize: 12)),
+  ]));
+}
+
+// ── Activity Tab ──────────────────────────────────────────────
+class _ActivityTab extends StatelessWidget {
+  final Map<String,dynamic>? profile;
+  const _ActivityTab({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final views = int.tryParse(profile?['total_views']?.toString() ?? '0') ?? 0;
+    final likes = int.tryParse(profile?['total_likes']?.toString() ?? '0') ?? 0;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Statistiques', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        GridView.count(
+          shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.5,
+          children: [
+            _StatCard('👁️', 'Vues',    _fmt(views), ZovaColors.primary),
+            _StatCard('❤️', 'Likes',   _fmt(likes), Colors.red),
+            _StatCard('📈', 'Portée',  '—',          ZovaColors.accent),
+            _StatCard('💰', 'Revenus', '\$0',        ZovaColors.gold),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Text('Activité récente', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        _Act(Icons.favorite_rounded,     Colors.red,          'Nouveau like sur ta vidéo',   '2 min'),
+        _Act(Icons.person_add_rounded,   ZovaColors.primary,  'Nouvel abonné',                '15 min'),
+        _Act(Icons.comment_rounded,      ZovaColors.accent,   'Nouveau commentaire',           '1h'),
+        _Act(Icons.shopping_bag_rounded, ZovaColors.secondary,'Commande reçue',               '3h'),
+        _Act(Icons.star_rounded,         ZovaColors.gold,     'Ta vidéo est en tendance !',   '5h'),
+        const SizedBox(height: 20),
+      ]),
+    );
+  }
+
+  String _fmt(int n) {
+    if (n >= 1000000) return '${(n/1000000).toStringAsFixed(1)}M';
+    if (n >= 1000)    return '${(n/1000).toStringAsFixed(1)}K';
+    return '$n';
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String emoji, label, value; final Color color;
+  const _StatCard(this.emoji, this.label, this.value, this.color);
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: ZovaColors.bg2, borderRadius: BorderRadius.circular(14), border: Border.all(color: ZovaColors.bg4)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Text(emoji, style: const TextStyle(fontSize: 22)),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+        Text(label, style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+      ]),
+    ]),
+  );
+}
+
+class _Act extends StatelessWidget {
+  final IconData icon; final Color color; final String text, time;
+  const _Act(this.icon, this.color, this.text, this.time);
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: ZovaColors.bg2, borderRadius: BorderRadius.circular(12), border: Border.all(color: ZovaColors.bg4)),
+      child: Row(children: [
+        Container(width: 36, height: 36, decoration: BoxDecoration(color: color.withOpacity(0.15), shape: BoxShape.circle),
+          child: Icon(icon, color: color, size: 17)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13))),
+        Text(time, style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+      ]),
+    ),
+  );
+}
+
+// ── Edit Sheet ────────────────────────────────────────────────
+class _EditSheet extends StatefulWidget {
+  final Map<String,dynamic>? profile;
+  final ValueChanged<Map<String,dynamic>> onSave;
+  const _EditSheet({required this.profile, required this.onSave});
+  @override State<_EditSheet> createState() => _EditSheetState();
+}
+
+class _EditSheetState extends State<_EditSheet> {
+  late TextEditingController _bio, _name;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _bio  = TextEditingController(text: widget.profile?['bio']          as String? ?? '');
+    _name = TextEditingController(text: widget.profile?['display_name'] as String? ?? '');
+  }
+
+  @override
+  void dispose() { _bio.dispose(); _name.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(color: ZovaColors.bg2, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 24),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 40, height: 4, decoration: BoxDecoration(color: ZovaColors.bg4, borderRadius: BorderRadius.circular(2))),
+      const SizedBox(height: 20),
+      const Text('Modifier le profil', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+      const SizedBox(height: 24),
+      _field(_name, 'Nom affiché', Icons.person_outline_rounded),
+      const SizedBox(height: 12),
+      _field(_bio, 'Bio', Icons.edit_outlined, maxLines: 3),
+      const SizedBox(height: 20),
+      GestureDetector(
+        onTap: _saving ? null : () {
+          setState(() => _saving = true);
+          Future.delayed(const Duration(milliseconds: 600), () => widget.onSave({'bio': _bio.text, 'display_name': _name.text}));
+        },
+        child: Container(width: double.infinity, height: 50,
+          decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(14)),
+          child: Center(child: _saving
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+            : const Text('Enregistrer', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600))),
+        ),
+      ),
+    ]),
+  );
+
+  Widget _field(TextEditingController ctrl, String label, IconData icon, {int maxLines = 1}) => TextField(
+    controller: ctrl, maxLines: maxLines,
+    style: const TextStyle(color: Colors.white),
+    decoration: InputDecoration(
+      labelText: label, labelStyle: TextStyle(color: ZovaColors.text2Dark),
+      prefixIcon: Icon(icon, color: ZovaColors.text3Dark, size: 20),
+      filled: true, fillColor: ZovaColors.bg3,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: ZovaColors.bg4)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: ZovaColors.bg4)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: ZovaColors.primary, width: 1.5)),
+    ),
+  );
+}

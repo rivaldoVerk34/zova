@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "694159357877",
+    "project_id": "zova-f6dee",
+    "storage_bucket": "zova-f6dee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:694159357877:android:e79d370f8b1e7f82514bfc",
+        "android_client_info": {
+          "package_name": "app.zova.zova_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "694159357877-gojv3i8i158ia5a5mfpihr40ugj3sh73.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCM1Pj_-z06wmqG2yxT0wz9AkLWBm2_dPw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "694159357877-gojv3i8i158ia5a5mfpihr40ugj3sh73.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
