@@ -11,6 +11,7 @@ import '../../features/auth/presentation/screens/otp_screen.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/main_shell.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
+import '../../features/discover/presentation/screens/discover_hub_screen.dart';
 import '../../features/commerce/presentation/screens/explore_screen.dart';
 import '../../features/commerce/presentation/screens/add_product_screen.dart';
 import '../../features/payment/presentation/screens/wallet_screen.dart';
@@ -79,6 +80,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(path: '/feed',    builder: (_, __) => const FeedScreen()),
           GoRoute(path: '/explore', builder: (_, __) => const ExploreScreen()),
+          GoRoute(path: '/discover', builder: (_, __) => const DiscoverHubScreen()),
           GoRoute(path: '/live',    builder: (_, __) => const LiveScreen()),
           GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
         ],

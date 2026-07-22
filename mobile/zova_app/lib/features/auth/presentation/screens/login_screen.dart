@@ -51,25 +51,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   void _setupWebGoogleSignIn() {
-    OAuthService.googleSignIn.onCurrentUserChanged.listen((account) async {
-      if (account == null) return;
-      setState(() { _googleLoading = true; _error = null; });
-      try {
-        final auth    = await account.authentication;
-        final idToken = auth.idToken ?? auth.accessToken;
-        if (idToken == null) throw Exception('Token manquant');
-        final result = await ref.read(zovaApiProvider).loginWithGoogle(idToken);
-        const storage = FlutterSecureStorage();
-        await storage.write(key: 'access_token',  value: result['accessToken'] as String);
-        await storage.write(key: 'refresh_token', value: result['refreshToken'] as String? ?? '');
-        await ref.read(authStateProvider.notifier).loadUser();
-        if (mounted) context.go('/feed');
-      } catch (e) {
-        if (mounted) setState(() => _error = 'Google: ${e.toString().replaceAll('Exception: ', '')}');
-      } finally {
-        if (mounted) setState(() => _googleLoading = false);
-      }
-    });
+    // Ancien flux retiré : il passait par google_sign_in_web (onCurrentUserChanged),
+    // dont la conversion interne de compte plantait avec une erreur de type int/String.
+    // Le nouveau flux (_onWebGoogleCredential) parle directement à Google Identity Services
+    // et reçoit le JWT credential sans repasser par cette couche buguée.
+  }
+
+  Future<void> _onWebGoogleCredential(String idToken) async {
+    if (!mounted) return;
+    setState(() { _googleLoading = true; _error = null; });
+    try {
+      final result = await ref.read(zovaApiProvider).loginWithGoogle(idToken);
+      const storage = FlutterSecureStorage();
+      await storage.write(key: 'access_token',  value: result['accessToken'] as String);
+      await storage.write(key: 'refresh_token', value: result['refreshToken'] as String? ?? '');
+      await ref.read(authStateProvider.notifier).loadUser();
+      if (mounted) context.go('/feed');
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Google: ${e.toString().replaceAll('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
   }
 
   @override
@@ -387,7 +389,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         height: 54,
         child: Center(child: _googleLoading
           ? const CircularProgressIndicator(color: Color(0xFF4285F4))
-          : buildGoogleWebButton()),
+          : buildGoogleWebButton(onCredential: _onWebGoogleCredential)),
       );
     }
     return GestureDetector(
