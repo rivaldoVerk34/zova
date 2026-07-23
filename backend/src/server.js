@@ -61,6 +61,7 @@ console.log('🔍 [CORS DEBUG] Origines autorisées:', allowedOrigins);
 console.log('🔍 [CORS DEBUG] Mode:', isDev ? 'DEVELOPMENT' : 'PRODUCTION');
 
 const app        = express();
+app.disable('etag'); // API JSON dynamique : pas d'ETag, évite les 304 sur des données qui viennent de changer
 const httpServer = createServer(app);
 const io         = new SocketIO(httpServer, {
   cors: {

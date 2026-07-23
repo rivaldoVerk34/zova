@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,13 +47,12 @@ class AuctionsListScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator(color: _accentColor, strokeWidth: 2)),
           error: (_, __) => const Center(child: Text('Erreur', style: TextStyle(color: Colors.white))),
           data: (auctions) => auctions.isEmpty
-            ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Text('🔨', style: TextStyle(fontSize: 64)),
-                const SizedBox(height: 16),
-                const Text('Aucune enchère active', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text('Les enchères live apparaîtront ici', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 13)),
-              ]))
+            ? const EmptyState(
+                icon: Icons.gavel_rounded,
+                title: 'Aucune enchère active',
+                subtitle: 'Les enchères live apparaîtront ici',
+                accentColor: _accentColor,
+              )
             : ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16,0,16,24),
                 itemCount: auctions.length,

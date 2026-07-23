@@ -61,21 +61,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
     setState(() => _uploadingAvatar = true);
     try {
-      const storage = FlutterSecureStorage();
-      final token   = await storage.read(key: 'access_token') ?? '';
-
+      final bytes = await picked.readAsBytes();
       final formData = FormData.fromMap({
-        'avatar': await MultipartFile.fromFile(picked.path,
+        'avatar': MultipartFile.fromBytes(bytes,
           filename: 'avatar.jpg',
           contentType: DioMediaType('image', 'jpeg')),
       });
 
-      final dio = Dio();
-      final baseUrl = 'http://192.168.100.10:3001/api/v1';
-      final res = await dio.post(
-        '$baseUrl/users/me/avatar',
+      final res = await ref.read(zovaApiProvider).dioClient.post(
+        '/users/me/avatar',
         data: formData,
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
       );
 
       if (res.data['success'] == true) {
@@ -136,9 +131,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
 
     final username    = _profile?['username']     as String? ?? user?.username ?? '';
-    final displayName = _profile?['display_name'] as String? ?? username;
+    final displayName = (_profile?['displayName'] ?? _profile?['display_name']) as String? ?? username;
     final bio         = _profile?['bio']          as String? ?? '';
-    final avatarUrl   = _profile?['avatar_url']   as String?;
+    final avatarUrl   = (_profile?['avatarUrl'] ?? _profile?['avatar_url']) as String?;
     final followers   = _profile?['followers_count'] as int? ?? 0;
     final following   = _profile?['following_count'] as int? ?? 0;
     final likes       = _profile?['likes_count']     as int? ?? 0;
@@ -150,7 +145,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       body: NestedScrollView(
         headerSliverBuilder: (_, __) => [
           SliverAppBar(
-            expandedHeight: 280,
+            expandedHeight: 300,
             pinned: true,
             backgroundColor: ZovaColors.bg1,
             automaticallyImplyLeading: false,
@@ -214,7 +209,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                   ]),
                 )),
                 // Nom + badges
-                Positioned(left: 20, bottom: 10, child: Row(children: [
+                Positioned(left: 20, bottom: 60, child: Row(children: [
                   const SizedBox(width: 100),
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -449,7 +444,8 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 20),
           decoration: BoxDecoration(color: ZovaColors.bg4, borderRadius: BorderRadius.circular(2))),
         Row(children: [
@@ -484,7 +480,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
               : const Text('Enregistrer', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))),
           ),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -531,13 +527,15 @@ class _EmptyTab extends StatelessWidget {
   final String icon, label, sub;
   const _EmptyTab({required this.icon, required this.label, required this.sub});
   @override
-  Widget build(BuildContext context) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Text(icon, style: const TextStyle(fontSize: 48)),
-    const SizedBox(height: 12),
-    Text(label, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-    const SizedBox(height: 4),
-    Text(sub, style: TextStyle(color: ZovaColors.text3Dark, fontSize: 13)),
-  ]));
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(icon, style: const TextStyle(fontSize: 48)),
+      const SizedBox(height: 12),
+      Text(label, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Text(sub, style: TextStyle(color: ZovaColors.text3Dark, fontSize: 13)),
+    ])),
+  );
 }
 
 class _EditField extends StatelessWidget {

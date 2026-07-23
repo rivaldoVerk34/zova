@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,13 +41,12 @@ class FlashSaleScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFFF6B00), strokeWidth: 2)),
           error: (_, __) => const Center(child: Text('Erreur', style: TextStyle(color: Colors.white))),
           data: (sales) => sales.isEmpty
-            ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Text('⚡', style: TextStyle(fontSize: 64)),
-                const SizedBox(height: 16),
-                const Text('Aucune flash sale active', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text('Reviens bientôt !', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 13)),
-              ]))
+            ? const EmptyState(
+                icon: Icons.bolt_rounded,
+                title: 'Aucune flash sale active',
+                subtitle: 'Reviens bientôt !',
+                accentColor: Color(0xFFFF6B00),
+              )
             : ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 itemCount: sales.length,

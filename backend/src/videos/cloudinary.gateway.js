@@ -1,3 +1,4 @@
+import path from 'path';
 import { v2 as cloudinary } from 'cloudinary';
 import multer from 'multer';
 
@@ -7,12 +8,18 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+const ALLOWED_MIMETYPES = ['video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-matroska', 'video/webm'];
+const ALLOWED_EXTENSIONS = ['.mp4', '.mov', '.mkv', '.webm', '.mpeg'];
+
 export const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 500 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const allowed = ['video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-matroska', 'video/webm'];
-    if (allowed.includes(file.mimetype)) {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const mimetypeOk = ALLOWED_MIMETYPES.includes(file.mimetype);
+    const extensionOk = ALLOWED_EXTENSIONS.includes(ext);
+
+    if (mimetypeOk || extensionOk) {
       cb(null, true);
     } else {
       cb(new Error('Format vidéo non supporté. Utilisez MP4, MOV, MKV ou WebM.'));

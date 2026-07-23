@@ -8,7 +8,10 @@ import bcrypt                     from 'bcryptjs';
 const router   = Router();
 const validate = (req, res, next) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
+  if (!errors.isEmpty()) {
+    console.log('🔴 Validation échouée:', JSON.stringify(errors.array(), null, 2));
+    return res.status(422).json({ success: false, errors: errors.array() });
+  }
   next();
 };
 
@@ -86,7 +89,7 @@ router.patch('/me', authenticate,
   [
     body('displayName').optional().isLength({ max: 100 }),
     body('bio').optional().isLength({ max: 500 }).withMessage('Bio max 500 caractères'),
-    body('websiteUrl').optional().isURL().withMessage('URL invalide'),
+    body('websiteUrl').optional({ checkFalsy: true }).isURL().withMessage('URL invalide'),
     body('countryCode').optional().isLength({ min: 2, max: 2 }),
   ],
   validate,

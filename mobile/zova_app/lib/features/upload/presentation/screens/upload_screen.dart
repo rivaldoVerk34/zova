@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
+import 'camera_record_screen.dart';
 
 class UploadScreen extends ConsumerStatefulWidget {
   const UploadScreen({super.key});
@@ -56,15 +57,13 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   Future<void> _pickFromCamera() async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickVideo(
-        source: ImageSource.camera,
-        maxDuration: const Duration(minutes: 3),
+      final path = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const CameraRecordScreen(), fullscreenDialog: true),
       );
-      if (picked != null && mounted) {
+      if (path != null && mounted) {
         setState(() {
-          _videoPath = picked.path;
-          _videoFile = File(picked.path);
+          _videoPath = path;
+          _videoFile = File(path);
           _error     = null;
         });
       }

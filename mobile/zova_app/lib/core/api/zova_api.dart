@@ -23,6 +23,10 @@ class ZovaApiException implements Exception {
 class ZovaApi {
   late final Dio _dio;
 
+  /// Accès public au client Dio configuré (base URL, headers auth, intercepteurs)
+  /// pour les appels ponctuels qui ne passent pas par une méthode dédiée de cette classe.
+  Dio get dioClient => _dio;
+
   ZovaApi() {
     _dio = Dio(BaseOptions(
       baseUrl: _baseUrl,

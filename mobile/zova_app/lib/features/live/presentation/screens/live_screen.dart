@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/empty_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
@@ -102,14 +103,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> with TickerProviderStat
     itemBuilder: (_, i) => _ShimmerCard(delay: Duration(milliseconds: i * 100)),
   );
 
-  Widget _empty() => Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-    const Text('📡', style: TextStyle(fontSize: 64)),
-    const SizedBox(height: 16),
-    const Text('Aucun live en cours', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 8),
-    Text('Sois le premier à démarrer !', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 14)),
+  Widget _empty() => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const EmptyState(
+      icon: Icons.podcasts_rounded,
+      title: 'Aucun live en cours',
+      subtitle: 'Sois le premier à démarrer !',
+    ),
     if (!kIsWeb) ...[
-      const SizedBox(height: 24),
+      const SizedBox(height: 8),
       GestureDetector(
         onTap: _showStartSheet,
         child: Container(
