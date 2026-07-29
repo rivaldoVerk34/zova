@@ -61,6 +61,7 @@ console.log('🔍 [CORS DEBUG] Origines autorisées:', allowedOrigins);
 console.log('🔍 [CORS DEBUG] Mode:', isDev ? 'DEVELOPMENT' : 'PRODUCTION');
 
 const app        = express();
+app.set('trust proxy', 1); // ⚠️ ajuster selon le nombre de proxies réels devant Node (1 = un seul reverse proxy/LB)
 app.disable('etag'); // API JSON dynamique : pas d'ETag, évite les 304 sur des données qui viennent de changer
 const httpServer = createServer(app);
 const io         = new SocketIO(httpServer, {
@@ -68,7 +69,7 @@ const io         = new SocketIO(httpServer, {
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      if (isDev && /^http:\/\/localhost:\d+$/.test(origin)) return callback(null, true);
+      if (isDev && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+$/.test(origin)) return callback(null, true);
       callback(new Error(`Socket.IO CORS bloqué: ${origin}`));
     },
     methods: ['GET', 'POST'],
@@ -81,12 +82,12 @@ app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) return callback(null, true);
-    if (isDev && /^http:\/\/localhost:\d+$/.test(origin)) {
-      console.log(`[CORS] Auto-autorisé (dev): ${origin}`);
+    if (isDev || /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+$/.test(origin)) {
+      console.log(`[CORS] Auto-autorisé: ${origin}`);
       return callback(null, true);
     }
     console.error(`[500] CORS bloqué: ${origin}`);
-    callback(new Error(`CORS bloqué: ${origin}`));
+    callback(new Error('Origin non autorisée par CORS'));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -218,8 +219,8 @@ async function bootstrap() {
     console.log('   → Cache désactivé');
   }
 
-  httpServer.listen(PORT, () => {
-    console.log(`\n🚀 ZOVA API      → http://localhost:${PORT}`);
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n🚀 ZOVA API      → http://localhost:${PORT} (LAN: http://192.168.1.200:${PORT})`);
     console.log(`📋 Health check  → http://localhost:${PORT}/health`);
     console.log(`💾 Database      → ${services.db ? 'ONLINE ✅' : 'OFFLINE ❌'}`);
     console.log(`⚡ Redis         → ${services.redis ? 'ONLINE ✅' : 'OFFLINE ⚠️'}`);

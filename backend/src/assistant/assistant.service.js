@@ -1,6 +1,6 @@
 import * as assistantRepo from './assistant.repository.js';
 import { tryRuleBasedReply } from './assistant.rules.js';
-import { askGemini } from './assistant.gemini.js';
+import { askGemini, askGeminiSmartReplies } from './assistant.gemini.js';
 
 async function getOrCreateConversationId(userId) {
   const existing = await assistantRepo.findConversation(userId);
@@ -31,4 +31,9 @@ export async function sendMessage(user, message) {
 export async function getConversationId(userId) {
   const conversationId = await getOrCreateConversationId(userId);
   return { conversationId, assistantId: assistantRepo.ASSISTANT_ID };
+}
+
+export async function getSmartReplies(user, lastMessage) {
+  const suggestions = await askGeminiSmartReplies(lastMessage, user.username);
+  return { suggestions };
 }

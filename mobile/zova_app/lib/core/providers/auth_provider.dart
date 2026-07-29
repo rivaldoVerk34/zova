@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:zova_app/core/services/secure_storage_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/zova_api.dart';
 
-const _storage = FlutterSecureStorage();
+final _storage = SecureStorageService.instance;
 
 class AuthUser {
   final String id;
@@ -24,12 +24,12 @@ class AuthUser {
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
-    id: j['id'] as String? ?? '',
-    username: j['username'] as String? ?? '',
-    email: j['email'] as String? ?? '',
-    role: j['role'] as String? ?? 'user',
-    isVerified: j['is_verified'] as bool? ?? false,
-    isCreator: j['is_creator'] as bool? ?? false,
+    id: j['id']?.toString() ?? '',
+    username: j['username']?.toString() ?? j['email']?.toString().split('@').first ?? '',
+    email: j['email']?.toString() ?? '',
+    role: j['role']?.toString() ?? 'user',
+    isVerified: j['is_verified'] == true || j['isVerified'] == true,
+    isCreator: j['is_creator'] == true || j['isCreator'] == true,
   );
 }
 

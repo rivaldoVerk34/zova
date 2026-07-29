@@ -16,3 +16,13 @@ export async function getConversationId(req, res, next) {
     ok(res, await assistantService.getConversationId(req.user.id));
   } catch (err) { next(err); }
 }
+
+export async function getSmartReplies(req, res, next) {
+  try {
+    const data = await assistantService.getSmartReplies(
+      { id: req.user.id, username: req.user.username },
+      req.body.lastMessage
+    );
+    ok(res, data);
+  } catch (err) { next(err); }
+}

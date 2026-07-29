@@ -47,7 +47,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
         _unread      = [];
         _unreadCount = 0;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Impossible de marquer comme lues. Réessaie.'),
+          backgroundColor: ZovaColors.error,
+        ));
+      }
+    }
   }
 
   @override

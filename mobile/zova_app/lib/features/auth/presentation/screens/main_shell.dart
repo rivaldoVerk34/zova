@@ -13,8 +13,9 @@ class _MainShellState extends ConsumerState<MainShell> {
   int _getIndex(BuildContext context) {
     final loc = GoRouterState.of(context).matchedLocation;
     if (loc.startsWith('/feed'))     return 0;
-    if (loc.startsWith('/discover')) return 1;
-    if (loc.startsWith('/profile'))  return 2;
+    if (loc.startsWith('/explore'))  return 1;
+    if (loc.startsWith('/messages')) return 3;
+    if (loc.startsWith('/profile'))  return 4;
     return 0;
   }
 
@@ -24,39 +25,44 @@ class _MainShellState extends ConsumerState<MainShell> {
 
     return Scaffold(
       body: widget.child,
-      bottomNavigationBar: SizedBox(
-        height: 90,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.topCenter,
-          children: [
-            Positioned(
-              left: 0, right: 0, bottom: 0,
-              child: Container(
-                height: 62,
-                decoration: BoxDecoration(
-                  color: ZovaColors.bg2,
-                  border: const Border(top: BorderSide(color: ZovaColors.bg4, width: 0.5)),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.35), blurRadius: 24, offset: const Offset(0, -6))],
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Row(
-                    children: [
-                      Expanded(child: _NavItem(icon: Icons.home_rounded,       label: 'Feed',      active: idx == 0, onTap: () => context.go('/feed'))),
-                      const SizedBox(width: 72),
-                      Expanded(child: _NavItem(icon: Icons.grid_view_rounded,  label: 'Découvrir', active: idx == 1, onTap: () => context.go('/discover'))),
-                      Expanded(child: _NavItem(icon: Icons.person_rounded,     label: 'Profil',    active: idx == 2, onTap: () => context.go('/profile'))),
-                    ],
+      bottomNavigationBar: Container(
+        height: 62 + MediaQuery.of(context).padding.bottom,
+        decoration: BoxDecoration(
+          color: const Color(0xFF0D0D15),
+          border: const Border(top: BorderSide(color: Color(0xFF1E1E2E), width: 0.5)),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 20, offset: const Offset(0, -4)),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _NavItem(icon: Icons.home_rounded,    label: 'Accueil',  active: idx == 0, onTap: () => context.go('/feed')),
+                _NavItem(icon: Icons.search_rounded,  label: 'Explorer', active: idx == 1, onTap: () => context.go('/explore')),
+                // Bouton Central + (Publier)
+                GestureDetector(
+                  onTap: () => context.push('/upload'),
+                  child: Container(
+                    width: 48, height: 34,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      gradient: ZovaColors.gradientPrimary,
+                      boxShadow: [
+                        BoxShadow(color: ZovaColors.primary.withOpacity(0.5), blurRadius: 12, offset: const Offset(0, 4)),
+                      ],
+                    ),
+                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
                   ),
                 ),
-              ),
+                _NavItem(icon: Icons.chat_bubble_outline_rounded, label: 'Messages', active: idx == 3, onTap: () => context.go('/messages')),
+                _NavItem(icon: Icons.person_outline_rounded, label: 'Profil', active: idx == 4, onTap: () => context.go('/profile')),
+              ],
             ),
-            Positioned(
-              top: 4,
-              child: _FloatingAddButton(onTap: () => context.go('/upload')),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -64,44 +70,41 @@ class _MainShellState extends ConsumerState<MainShell> {
 }
 
 class _NavItem extends StatelessWidget {
-  final IconData icon; final String label; final bool active; final VoidCallback onTap;
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
   const _NavItem({required this.icon, required this.label, required this.active, required this.onTap});
 
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     behavior: HitTestBehavior.opaque,
-    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: active ? ZovaColors.primary.withOpacity(0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: active ? ZovaColors.primary : ZovaColors.text3Dark, size: 24),
+    child: SizedBox(
+      width: 64,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            child: Icon(
+              icon,
+              color: active ? ZovaColors.primary : const Color(0xFF6B6B8A),
+              size: active ? 26 : 24,
+            ),
+          ),
+          const SizedBox(height: 2),
+          AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 200),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+              color: active ? ZovaColors.primary : const Color(0xFF6B6B8A),
+            ),
+            child: Text(label),
+          ),
+        ],
       ),
-      Text(label, style: TextStyle(fontSize: 10, color: active ? ZovaColors.primary : ZovaColors.text3Dark, fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
-    ]),
-  );
-}
-
-class _FloatingAddButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _FloatingAddButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      width: 58, height: 58,
-      decoration: BoxDecoration(
-        gradient: ZovaColors.gradientPrimary,
-        shape: BoxShape.circle,
-        border: Border.all(color: ZovaColors.bg1, width: 4),
-        boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.5), blurRadius: 20, offset: const Offset(0, 6))],
-      ),
-      child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
     ),
   );
 }

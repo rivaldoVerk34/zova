@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_web_client_id" translatable="false">694159357877-gojv3i8i158ia5a5mfpihr40ugj3sh73.apps.googleusercontent.com</string>
+    <string name="gcm_defaultSenderId" translatable="false">694159357877</string>
+    <string name="google_api_key" translatable="false">AIzaSyCM1Pj_-z06wmqG2yxT0wz9AkLWBm2_dPw</string>
+    <string name="google_app_id" translatable="false">1:694159357877:android:e79d370f8b1e7f82514bfc</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyCM1Pj_-z06wmqG2yxT0wz9AkLWBm2_dPw</string>
+    <string name="google_storage_bucket" translatable="false">zova-f6dee.firebasestorage.app</string>
+    <string name="project_id" translatable="false">zova-f6dee</string>
+</resources>

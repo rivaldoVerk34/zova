@@ -18,4 +18,10 @@ router.post('/message', authenticate,
 
 router.get('/conversation-id', authenticate, assistantController.getConversationId);
 
+router.post('/smart-replies', authenticate,
+  [body('lastMessage').notEmpty().isLength({ max: 1000 }).withMessage('lastMessage requis')],
+  validate,
+  assistantController.getSmartReplies
+);
+
 export default router;

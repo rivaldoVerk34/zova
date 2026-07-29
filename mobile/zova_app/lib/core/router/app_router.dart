@@ -78,11 +78,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (_, __, child) => MainShell(child: child),
         routes: [
-          GoRoute(path: '/feed',    builder: (_, __) => const FeedScreen()),
-          GoRoute(path: '/explore', builder: (_, __) => const ExploreScreen()),
+          GoRoute(path: '/feed',     builder: (_, __) => const FeedScreen()),
+          GoRoute(path: '/explore',  builder: (_, __) => const ExploreScreen()),
           GoRoute(path: '/discover', builder: (_, __) => const DiscoverHubScreen()),
-          GoRoute(path: '/live',    builder: (_, __) => const LiveScreen()),
-          GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
+          GoRoute(path: '/live',     builder: (_, __) => const LiveScreen()),
+          GoRoute(path: '/profile',  builder: (_, __) => const ProfileScreen()),
+          GoRoute(path: '/messages', builder: (_, __) => const MessagesScreen()),
         ],
       ),
       GoRoute(path: '/product/add', builder: (_, __) => const AddProductScreen()),
@@ -110,7 +111,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/wallet', builder: (_, __) => const WalletScreen()),
       GoRoute(path: '/creator',       builder: (_, __) => const CreatorDashboardScreen()),
       GoRoute(path: '/settings',      builder: (_, __) => const SettingsScreen()),
-      GoRoute(path: '/messages',      builder: (_, __) => const MessagesScreen()),
       GoRoute(path: '/checkout', builder: (_, __) => const CheckoutScreen()),
     ],
     errorBuilder: (context, state) => Scaffold(

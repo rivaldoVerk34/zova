@@ -52,10 +52,18 @@ export async function findPaymentByReference(reference) {
 
 export async function approvePaymentAndOrder(payment, order, webhookData, gatewayLabel) {
   return db.transaction(async (trx) => {
-    await trx.query(
-      `UPDATE payments SET status = 'approved', webhook_data = $1 WHERE id = $2`,
+    const { rows: updated } = await trx.query(
+      `UPDATE payments SET status = 'approved', webhook_data = $1
+       WHERE id = $2 AND status != 'approved'
+       RETURNING *`,
       [JSON.stringify(webhookData), payment.id]
     );
+
+    if (updated.length === 0) {
+      // Paiement déjà traité par un appel concurrent (webhook dupliqué/retry réseau) — on n'y touche plus
+      return { alreadyProcessed: true };
+    }
+
     await trx.query(`UPDATE orders SET status = 'paid' WHERE id = $1`, [order.id]);
     await trx.query(
       `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'paid', $2)`,

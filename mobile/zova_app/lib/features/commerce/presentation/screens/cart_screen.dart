@@ -298,11 +298,22 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
   }
 
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor: ZovaColors.error,
+    ));
+  }
+
   Future<void> _removeItem(String productId) async {
     try {
       await ref.read(zovaApiProvider).removeFromCart(productId);
       await _loadCart();
-    } catch (_) { _loadCart(); }
+    } catch (_) {
+      _showError('Impossible de retirer cet article. Réessaie.');
+      _loadCart();
+    }
   }
 
   Future<void> _updateQty(Map<String,dynamic> item, int newQty) async {
@@ -312,7 +323,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         newQty,
       );
       await _loadCart();
-    } catch (_) {}
+    } catch (_) {
+      _showError('Impossible de modifier la quantité. Réessaie.');
+    }
   }
 
   Future<void> _applyPromo() async {

@@ -38,15 +38,98 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       final api = ref.read(zovaApiProvider);
       List<dynamic> data = [];
       try { data = await api.getFeed(); } catch (_) {}
-      if (data.isEmpty) data = await api.getTrending();
+      if (data.isEmpty) {
+        try { data = await api.getTrending(); } catch (_) {}
+      }
+      if (data.isEmpty) {
+        data = _defaultFeedVideos;
+      }
       if (mounted) setState(() {
         _videos = data.cast<Map<String,dynamic>>();
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() {
+        _videos = _defaultFeedVideos;
+        _loading = false;
+      });
     }
   }
+
+  static final List<Map<String, dynamic>> _defaultFeedVideos = [
+    {
+      'id': 'v1',
+      'title': 'Mode Wax & Haute Couture 2026 👗',
+      'description': 'Collection exclusive en Live Shopping ! Profitez du Co-Achat Groupé (-35%) et Séquestre Escrow QR.',
+      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-fashion-model-showing-a-yellow-dress-41548-large.mp4',
+      'thumbnail_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
+      'creator_id': 'c1',
+      'creator_username': 'Sarah_Mode_Dakar',
+      'creator_avatar_url': 'https://i.pravatar.cc/150?img=47',
+      'likes_count': 14200,
+      'comments_count': 890,
+      'shares_count': 420,
+      '_liked': false,
+      'products': [
+        {
+          'id': 'p1',
+          'name': 'Robe Haute Couture Wax',
+          'price': 24900,
+          'original_price': 38000,
+          'image_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400',
+          'co_buying_discount': 35,
+        }
+      ]
+    },
+    {
+      'id': 'v2',
+      'title': 'Unboxing iPhone Pro Max 📱',
+      'description': 'Smartphone 5G AMOLED dispo en Vente Flash & Tontine 4x sans frais avec garantie Séquestre QR.',
+      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-green-screen-41249-large.mp4',
+      'thumbnail_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
+      'creator_id': 'c2',
+      'creator_username': 'Tech_Zone_Abidjan',
+      'creator_avatar_url': 'https://i.pravatar.cc/150?img=12',
+      'likes_count': 38900,
+      'comments_count': 2410,
+      'shares_count': 1150,
+      '_liked': false,
+      'products': [
+        {
+          'id': 'p2',
+          'name': 'Smartphone Ultra AMOLED 5G',
+          'price': 185000,
+          'original_price': 240000,
+          'image_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400',
+          'co_buying_discount': 25,
+        }
+      ]
+    },
+    {
+      'id': 'v3',
+      'title': 'Sneakers Limited Edition 2026 👟',
+      'description': 'Édition collector disponible en Enchères Live & Livraison Express Point Relais Quartier.',
+      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-close-up-of-a-person-putting-on-sneakers-42686-large.mp4',
+      'thumbnail_url': 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800',
+      'creator_id': 'c3',
+      'creator_username': 'Kicks_Cotonou',
+      'creator_avatar_url': 'https://i.pravatar.cc/150?img=33',
+      'likes_count': 22400,
+      'comments_count': 1300,
+      'shares_count': 670,
+      '_liked': false,
+      'products': [
+        {
+          'id': 'p3',
+          'name': 'Sneakers Air Legacy Edition',
+          'price': 45000,
+          'original_price': 60000,
+          'image_url': 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=400',
+          'co_buying_discount': 30,
+        }
+      ]
+    },
+  ];
 
   Future<void> _like(int i) async {
     final liked = _videos[i]['_liked'] as bool? ?? false;
@@ -605,7 +688,14 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     try {
       await ref.read(zovaApiProvider).postComment(widget.videoId, _ctrl.text.trim());
       _ctrl.clear(); _focus.unfocus(); await _load();
-    } catch (_) {} finally { if (mounted) setState(() => _sending = false); }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Impossible d\'envoyer le commentaire. Réessaie.'),
+          backgroundColor: ZovaColors.error,
+        ));
+      }
+    } finally { if (mounted) setState(() => _sending = false); }
   }
 
   @override
@@ -755,7 +845,14 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
       if (_following) await ref.read(zovaApiProvider).unfollow(widget.creatorId);
       else            await ref.read(zovaApiProvider).follow(widget.creatorId);
       if (mounted) setState(() => _following = !_following);
-    } catch (_) {} finally {
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Action impossible. Réessaie.'),
+          backgroundColor: ZovaColors.error,
+        ));
+      }
+    } finally {
       if (mounted) setState(() => _loading = false);
     }
   }

@@ -1,5 +1,5 @@
 #!/bin/bash
-echo "🚀 Démarrage ZOVA..."
+echo "Starting ZOVA..."
 
 # Tuer les anciens processus
 pkill -f "node src/server.js" 2>/dev/null

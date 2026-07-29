@@ -51,8 +51,12 @@ class PushNotificationService {
       onDidReceiveNotificationResponse: (details) => _handleTap(details.payload));
 
     // FCM token
-    final token = await _messaging.getToken();
-    debugPrint('🔑 FCM Token: $token');
+    try {
+      final token = await _messaging.getToken();
+      debugPrint('🔑 FCM Token: $token');
+    } catch (e) {
+      debugPrint('⚠️ Impossible de récupérer le token FCM: $e');
+    }
 
     // Messages foreground
     FirebaseMessaging.onMessage.listen((message) {

@@ -69,11 +69,15 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
 
   Future<void> _toggleFlash() async {
     if (_controller == null || !_controller!.value.isInitialized) return;
+    final previous = _flashOn;
     try {
       _flashOn = !_flashOn;
       await _controller!.setFlashMode(_flashOn ? FlashMode.torch : FlashMode.off);
       if (mounted) setState(() {});
-    } catch (_) {}
+    } catch (_) {
+      _flashOn = previous; // revert : le flash n'a pas changé, l'icône ne doit pas mentir
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _startRecording() async {

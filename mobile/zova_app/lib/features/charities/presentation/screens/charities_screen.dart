@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -99,10 +100,18 @@ class _CharitiesScreenState extends ConsumerState<CharitiesScreen> {
   }
 }
 
-class _CharityCard extends StatelessWidget {
+class _CharityCard extends StatefulWidget {
   final Map<String,dynamic> charity;
   final VoidCallback onTap;
   const _CharityCard({required this.charity, required this.onTap});
+
+  @override
+  State<_CharityCard> createState() => _CharityCardState();
+}
+
+class _CharityCardState extends State<_CharityCard> {
+  Map<String,dynamic> get charity => widget.charity;
+  VoidCallback get onTap => widget.onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -133,19 +142,31 @@ class _CharityCard extends StatelessWidget {
                   ? Image.network(img, fit: BoxFit.cover, errorBuilder: (_,__,___) => Container(color: const Color(0xFF131320), child: Center(child: Text(catEmoji, style: const TextStyle(fontSize: 48)))))
                   : Container(color: const Color(0xFF131320), child: Center(child: Text(catEmoji, style: const TextStyle(fontSize: 48))))),
               const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.transparent, Color(0xCC000000)], begin: Alignment.topCenter, end: Alignment.bottomCenter))),
-              if (verified) Positioned(top: 12, right: 12, child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20), border: Border.all(color: ZovaColors.success.withOpacity(0.5))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.verified_rounded, color: ZovaColors.success, size: 13),
-                  const SizedBox(width: 4),
-                  const Text('Vérifiée', style: TextStyle(color: ZovaColors.success, fontSize: 11, fontWeight: FontWeight.w700)),
-                ]),
+              if (verified) Positioned(top: 12, right: 12, child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.35), borderRadius: BorderRadius.circular(20), border: Border.all(color: ZovaColors.success.withOpacity(0.5))),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.verified_rounded, color: ZovaColors.success, size: 13),
+                      const SizedBox(width: 4),
+                      const Text('Vérifiée', style: TextStyle(color: ZovaColors.success, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
               )),
-              Positioned(top: 12, left: 12, child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
-                child: Text(catEmoji + ' ${cat[0].toUpperCase()}${cat.substring(1)}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+              Positioned(top: 12, left: 12, child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.35), borderRadius: BorderRadius.circular(20)),
+                    child: Text(catEmoji + ' ${cat[0].toUpperCase()}${cat.substring(1)}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+                ),
               )),
             ]),
           ),
@@ -156,17 +177,44 @@ class _CharityCard extends StatelessWidget {
             Text(desc, style: TextStyle(color: ZovaColors.text2Dark, fontSize: 12, height: 1.4), maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 14),
 
-            // Progress bar
-            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(
-              value: progress, minHeight: 8,
-              backgroundColor: const Color(0xFF1e1e2e),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFFFF6B6B)),
-            )),
+            // Progress bar (animée)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: progress),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: value, minHeight: 8,
+                  backgroundColor: const Color(0xFF1e1e2e),
+                  valueColor: const AlwaysStoppedAnimation(Color(0xFFFF6B6B)),
+                ),
+              ),
+            ),
             const SizedBox(height: 8),
             Row(children: [
               Text('${(progress * 100).toStringAsFixed(0)}% atteint', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 12, fontWeight: FontWeight.w600)),
               const Spacer(),
-              Text('$donors donateurs', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+              if (donors > 0) ...[
+                SizedBox(
+                  width: (donors > 3 ? 3 : donors) * 14.0 + 6,
+                  height: 22,
+                  child: Stack(children: [
+                    for (int i = 0; i < (donors > 3 ? 3 : donors); i++)
+                      Positioned(left: i * 14.0, child: Container(
+                        width: 22, height: 22,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: ZovaColors.gradientPrimary,
+                          border: Border.all(color: const Color(0xFF0E0E18), width: 2),
+                        ),
+                        child: const Icon(Icons.person_rounded, color: Colors.white, size: 12),
+                      )),
+                  ]),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text('$donors donateur${donors > 1 ? 's' : ''}', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
             ]),
             const SizedBox(height: 6),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [

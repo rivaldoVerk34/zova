@@ -1,3 +1,4 @@
 import 'package:flutter/widgets.dart';
 
-Widget buildGoogleWebButton() => const SizedBox.shrink();
+Widget buildGoogleWebButton({required void Function(String idToken) onCredential}) =>
+    const SizedBox.shrink();

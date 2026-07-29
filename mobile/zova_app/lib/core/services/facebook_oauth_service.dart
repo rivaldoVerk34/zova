@@ -45,15 +45,15 @@ class _OAuthWebViewState extends State<_OAuthWebView> {
     _ctrl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
-        onPageStarted: (_) => setState(() => _loading = true),
+        onPageStarted: (_) { if (mounted) setState(() => _loading = true); },
         onPageFinished: (url) {
-          setState(() => _loading = false);
+          if (mounted) setState(() => _loading = false);
           if (url.contains('login_success.html') && url.contains('access_token=')) {
             final uri = Uri.parse(url.replaceFirst('#', '?'));
             final token = uri.queryParameters['access_token'];
-            if (token != null) Navigator.pop(context, token);
+            if (token != null && mounted) Navigator.pop(context, token);
           }
-          if (url.contains('error=access_denied')) Navigator.pop(context, null);
+          if (url.contains('error=access_denied') && mounted) Navigator.pop(context, null);
         },
       ))
       ..loadRequest(Uri.parse(widget.url));

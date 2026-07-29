@@ -1,6 +1,7 @@
 import { Router }                 from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate }           from '../middleware/authenticate.js';
+import { rateLimiter }             from '../middleware/rateLimiter.js';
 import * as methodsController     from './paymentMethods.controller.js';
 import * as orderPaymentController from './orderPayment.controller.js';
 
@@ -33,7 +34,7 @@ router.delete('/methods/:id', authenticate, methodsController.removeMethod);
 
 // ── PAIEMENT D'UNE COMMANDE (FedaPay / CinetPay) ───────────────
 router.get('/wallet', authenticate, methodsController.getWallet);
-router.post('/initiate', authenticate, orderPaymentController.initiate);
+router.post('/initiate', authenticate, rateLimiter.payment, orderPaymentController.initiate);
 router.get('/:orderId', authenticate, orderPaymentController.getStatus);
 router.post('/webhook/fedapay', orderPaymentController.fedapayWebhook);
 router.post('/webhook/cinetpay', orderPaymentController.cinetpayWebhook);
@@ -43,7 +44,7 @@ router.get('/crypto/currencies', authenticate, orderPaymentController.listCrypto
 // ── PORTEFEUILLE CRÉATEUR ─────────────────────────────────────
 router.get('/wallet/transactions', authenticate, methodsController.listTransactions);
 
-router.post('/wallet/withdraw', authenticate,
+router.post('/wallet/withdraw', authenticate, rateLimiter.payment,
   [
     body('amount').isFloat({ min: 5 }).withMessage('Montant minimum 5$'),
     body('paymentMethodId').isUUID().withMessage('Méthode de paiement requise'),
@@ -55,6 +56,6 @@ router.post('/wallet/withdraw', authenticate,
 // ── PIÈCES VIRTUELLES ─────────────────────────────────────────
 router.get('/coins/packages', methodsController.listCoinPackages);
 router.get('/coins/balance', authenticate, methodsController.getCoinBalance);
-router.post('/coins/buy', authenticate, methodsController.buyCoinsBlocked);
+router.post('/coins/buy', authenticate, rateLimiter.payment, methodsController.buyCoinsBlocked);
 
 export default router;

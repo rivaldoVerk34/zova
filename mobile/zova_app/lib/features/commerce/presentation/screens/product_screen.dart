@@ -212,6 +212,64 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                 ),
               ]),
 
+              const SizedBox(height: 14),
+
+              // ── Badges de Confiance & Ancrage Local (Escrow, Vidéo Réelle, Co-Achat, Tontine) ──
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00E5A0).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF00E5A0).withOpacity(0.3)),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.verified_user_rounded, color: Color(0xFF00E5A0), size: 14),
+                    SizedBox(width: 5),
+                    Text('🔒 Séquestre Escrow Garanti (QR Code)', style: TextStyle(color: Color(0xFF00E5A0), fontSize: 11, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7C4DFF).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF7C4DFF).withOpacity(0.3)),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.videocam_rounded, color: Color(0xFF7C4DFF), size: 14),
+                    SizedBox(width: 5),
+                    Text('📹 Vidéo Produit Réel Vérifiée', style: TextStyle(color: Color(0xFF7C4DFF), fontSize: 11, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFB300).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFFB300).withOpacity(0.3)),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.groups_rounded, color: Color(0xFFFFB300), size: 14),
+                    SizedBox(width: 5),
+                    Text('👥 Co-Achat Groupé (-35%)', style: TextStyle(color: Color(0xFFFFB300), fontSize: 11, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF29B6F6).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF29B6F6).withOpacity(0.3)),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.savings_rounded, color: Color(0xFF29B6F6), size: 14),
+                    SizedBox(width: 5),
+                    Text('🏦 Tontine 4x sans frais', style: TextStyle(color: Color(0xFF29B6F6), fontSize: 11, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ]),
+
               // ── Variantes ──
               if (p.variants.isNotEmpty) ...[
                 const SizedBox(height: 20),

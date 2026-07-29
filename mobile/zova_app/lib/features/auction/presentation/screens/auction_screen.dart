@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import '../../../../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -74,18 +75,32 @@ class _AuctionCard extends StatefulWidget {
   @override State<_AuctionCard> createState() => _AuctionCardState();
 }
 
-class _AuctionCardState extends State<_AuctionCard> {
+class _AuctionCardState extends State<_AuctionCard> with SingleTickerProviderStateMixin {
   Timer? _timer;
   Duration _remaining = Duration.zero;
+  Duration _totalDuration = const Duration(hours: 1);
+  late final AnimationController _pulseCtrl;
 
   @override
   void initState() {
     super.initState();
+    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
+    _calcTotal();
     _calc();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(_calc); });
   }
 
-  @override void dispose() { _timer?.cancel(); super.dispose(); }
+  @override void dispose() { _timer?.cancel(); _pulseCtrl.dispose(); super.dispose(); }
+
+  void _calcTotal() {
+    try {
+      final end = DateTime.parse(widget.auction['ends_at'] as String).toLocal();
+      final startedAt = widget.auction['started_at'] as String?;
+      final start = startedAt != null ? DateTime.parse(startedAt).toLocal() : end.subtract(const Duration(hours: 1));
+      final total = end.difference(start);
+      _totalDuration = total.inSeconds > 0 ? total : const Duration(hours: 1);
+    } catch (_) { _totalDuration = const Duration(hours: 1); }
+  }
 
   void _calc() {
     try {
@@ -113,15 +128,19 @@ class _AuctionCardState extends State<_AuctionCard> {
     final m = _remaining.inMinutes % 60;
     final s = _remaining.inSeconds % 60;
 
-    return GestureDetector(
+    return AnimatedBuilder(
+      animation: _pulseCtrl,
+      builder: (context, child) => GestureDetector(
       onTap: widget.onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
           color: const Color(0xFF0E0E18),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: isUrgent ? _accentColor2.withOpacity(0.5) : const Color(0xFF1e1e2e)),
-          boxShadow: isUrgent ? [BoxShadow(color: _accentColor2.withOpacity(0.15), blurRadius: 20)] : [],
+          border: Border.all(color: isUrgent
+            ? _accentColor2.withOpacity(0.5 + _pulseCtrl.value * 0.3)
+            : const Color(0xFF1e1e2e)),
+          boxShadow: isUrgent ? [BoxShadow(color: _accentColor2.withOpacity(0.12 + _pulseCtrl.value * 0.1), blurRadius: 20)] : [],
         ),
         child: Row(children: [
           // Image
@@ -155,9 +174,22 @@ class _AuctionCardState extends State<_AuctionCard> {
                 Text('$bids enchère${bids > 1 ? 's' : ''}', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 10)),
               ]),
             ]),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: _totalDuration.inSeconds > 0
+                  ? (_remaining.inSeconds / _totalDuration.inSeconds).clamp(0.0, 1.0)
+                  : 0,
+                minHeight: 4,
+                backgroundColor: Colors.white12,
+                valueColor: AlwaysStoppedAnimation(isUrgent ? _accentColor2 : _accentColor),
+              ),
+            ),
           ]))),
         ]),
       ),
+    ),
     );
   }
 }
@@ -224,9 +256,12 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     });
   }
 
+  static String get _socketBaseUrl =>
+    kIsWeb ? 'http://localhost:3001' : 'https://race-mullets-bobbed.ngrok-free.dev';
+
   void _connectSocket() {
     try {
-      _socket = IO.io('http://localhost:3001', IO.OptionBuilder()
+      _socket = IO.io(_socketBaseUrl, IO.OptionBuilder()
         .setTransports(['websocket']).disableAutoConnect().build());
       _socket!.connect();
       _socket!.emit('auction:join', widget.auctionId);
@@ -240,7 +275,14 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
         });
         HapticFeedback.lightImpact();
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Connexion temps réel indisponible. Les enchères ne se mettront pas à jour automatiquement.'),
+          backgroundColor: ZovaColors.error,
+        ));
+      }
+    }
   }
 
   Future<void> _placeBid() async {

@@ -55,7 +55,14 @@ class _FollowersScreenState extends ConsumerState<FollowersScreen> with SingleTi
       setState(() {
         user['_is_following'] = !isFollowing;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Action impossible. Réessaie.'),
+          backgroundColor: ZovaColors.error,
+        ));
+      }
+    }
   }
 
   @override

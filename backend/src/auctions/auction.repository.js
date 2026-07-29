@@ -77,6 +77,13 @@ export async function create(data) {
 // Version atomique : verrou de ligne + lecture/validation/écriture dans une
 // seule transaction, pour éliminer la race condition entre enchères concurrentes.
 export async function placeBidTransactional(auctionId, bidderId, bidderUsername, amount) {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    const err = new Error('Montant invalide');
+    err.code = 'INVALID_AMOUNT';
+    throw err;
+  }
+
   return db.transaction(async (trx) => {
     const { rows } = await trx.query(
       `SELECT * FROM auctions WHERE id = $1 AND status = 'active' AND ends_at > NOW() FOR UPDATE`,
@@ -96,7 +103,7 @@ export async function placeBidTransactional(auctionId, bidderId, bidderUsername,
     }
 
     const minBid = parseFloat(auction.current_price) + parseFloat(auction.min_increment);
-    if (parseFloat(amount) < minBid) {
+    if (numericAmount < minBid) {
       const err = new Error(`Minimum: $${minBid.toFixed(2)}`);
       err.code = 'BID_TOO_LOW';
       throw err;
@@ -104,13 +111,13 @@ export async function placeBidTransactional(auctionId, bidderId, bidderUsername,
 
     await trx.query(
       `INSERT INTO standalone_auction_bids (auction_id, bidder_id, bidder_username, amount) VALUES ($1,$2,$3,$4)`,
-      [auctionId, bidderId, bidderUsername, amount]
+      [auctionId, bidderId, bidderUsername, numericAmount]
     );
 
     const updated = await trx.query(`
       UPDATE auctions SET current_price=$1, winner_id=$2, winner_username=$3, bid_count=bid_count+1
       WHERE id=$4 RETURNING *
-    `, [amount, bidderId, bidderUsername, auctionId]);
+    `, [numericAmount, bidderId, bidderUsername, auctionId]);
 
     return updated.rows[0];
   });

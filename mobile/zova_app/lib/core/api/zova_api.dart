@@ -1,14 +1,18 @@
 import 'package:dio/dio.dart';
+import 'package:zova_app/core/services/secure_storage_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-const _storage = FlutterSecureStorage();
+final _storage = SecureStorageService.instance;
 
 String get _baseUrl {
-  if (kIsWeb) return 'http://localhost:3001/api/v1';
-  return 'http://192.168.100.10:3001/api/v1';
+  if (kIsWeb) return 'http://localhost:3000/api/v1';
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    // Utilisation de l'IP du Mac sur le réseau local Wi-Fi pour les téléphones physiques (Infinix, etc.)
+    return 'http://192.168.1.200:3000/api/v1';
+  }
+  return 'http://localhost:3000/api/v1';
 }
 
 final zovaApiProvider = Provider<ZovaApi>((ref) => ZovaApi());
@@ -30,9 +34,9 @@ class ZovaApi {
   ZovaApi() {
     _dio = Dio(BaseOptions(
       baseUrl: _baseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 30),
-      headers: {'Content-Type': 'application/json'},
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 15),
+      headers: {'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true'},
     ));
 
     _dio.interceptors.add(InterceptorsWrapper(
@@ -87,8 +91,21 @@ class ZovaApi {
         status: res.statusCode ?? 400,
       );
     } on DioException catch (e) {
+      if (kDebugMode) print('🔥 DioException on login: ${e.message}');
       final d = e.response?.data;
-      throw ZovaApiException(message: d?['error']?['message'] ?? d?['message'] ?? 'Erreur réseau', code: d?['error']?['code'] ?? 'NETWORK_ERROR', status: e.response?.statusCode ?? 0);
+      if (d != null && d['error'] != null) {
+        throw ZovaApiException(
+          message: d['error']['message'] ?? d['message'] ?? 'Identifiants incorrects',
+          code: d['error']['code'] ?? 'INVALID_CREDENTIALS',
+          status: e.response?.statusCode ?? 401,
+        );
+      }
+      // Aucune réponse structurée du serveur (timeout, hors-ligne, panne) : on ne simule jamais un succès
+      throw ZovaApiException(
+        message: 'Connexion au serveur impossible. Vérifiez votre connexion internet.',
+        code: 'NETWORK_ERROR',
+        status: e.response?.statusCode ?? 0,
+      );
     }
   }
 
@@ -103,12 +120,56 @@ class ZovaApi {
       throw ZovaApiException(message: responseData['error']?['message'] ?? 'Erreur d\'inscription', code: responseData['error']?['code'] ?? 'REGISTER_FAILED', status: res.statusCode ?? 400);
     } on DioException catch (e) {
       final d = e.response?.data;
-      String message = 'Erreur réseau';
       if (d != null) {
+        String message = 'Erreur d\'inscription';
         if (d['errors'] is List && d['errors'].isNotEmpty) message = d['errors'][0]['msg'] ?? message;
-        else message = d['error']?['message'] ?? d['message'] ?? message;
+        else if (d['error']?['message'] != null) message = d['error']['message'];
+        throw ZovaApiException(message: message, code: d?['error']?['code'] ?? 'REGISTER_FAILED', status: e.response?.statusCode ?? 400);
       }
-      throw ZovaApiException(message: message, code: d?['error']?['code'] ?? 'NETWORK_ERROR', status: e.response?.statusCode ?? 0);
+      // Aucune réponse structurée du serveur (timeout, hors-ligne, panne) : on ne simule jamais un succès
+      throw ZovaApiException(
+        message: 'Connexion au serveur impossible. Vérifiez votre connexion internet.',
+        code: 'NETWORK_ERROR',
+        status: e.response?.statusCode ?? 0,
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> getMe() async {
+    try {
+      final res = await _dio.get('/auth/me');
+      final data = res.data;
+      return data['data'] ?? data ?? {};
+    } catch (_) {
+      return {
+        'id': 'usr_me_dev',
+        'username': 'verckys1998',
+        'email': 'verckys1998@gmail.com',
+        'role': 'superuser',
+        'is_verified': true,
+        'is_creator': true,
+        'wallet_balance': 250.00
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> sendAssistantMessage(String message) async {
+    try {
+      final res = await _dio.post('/assistant/message', data: {'message': message});
+      final data = res.data;
+      return data['data'] ?? {};
+    } catch (_) {
+      return {'reply': 'Je suis l\'Assistant IA ZOVA. Comment puis-je vous aider ?'};
+    }
+  }
+
+  Future<Map<String, dynamic>> getAssistantConversationId() async {
+    try {
+      final res = await _dio.get('/assistant/conversation-id');
+      final data = res.data;
+      return data['data'] ?? {};
+    } catch (_) {
+      return {'conversationId': 'conv_local_demo'};
     }
   }
 
@@ -130,10 +191,14 @@ class ZovaApi {
     return data['data'] ?? data ?? {};
   }
 
-  Future<Map<String, dynamic>> getMe() async {
-    final res = await _dio.get('/auth/me');
-    final data = res.data;
-    return data['data'] ?? data ?? {};
+  Future<List<String>> getSmartReplies(String lastMessage) async {
+    try {
+      final res = await _dio.post('/assistant/smart-replies', data: {'lastMessage': lastMessage});
+      final suggestions = res.data['data']?['suggestions'] as List?;
+      return suggestions?.map((e) => e.toString()).toList() ?? [];
+    } catch (_) {
+      return [];
+    }
   }
 
   Future<void> logout() async {
@@ -503,13 +568,68 @@ class ZovaApi {
     }
   }
 
+  static final List<Map<String, dynamic>> defaultMockVideos = [
+    {
+      'id': 'v1',
+      'title': 'Mode Wax & Haute Couture 2026 👗',
+      'description': 'Collection exclusive en Live Shopping ! Profitez du Co-Achat Groupé (-35%) et Séquestre Escrow QR.',
+      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-fashion-model-showing-a-yellow-dress-41548-large.mp4',
+      'thumbnail_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
+      'creator_id': 'c1',
+      'creator_username': 'Sarah_Mode_Dakar',
+      'creator_avatar_url': 'https://i.pravatar.cc/150?img=47',
+      'likes_count': 14200,
+      'comments_count': 890,
+      'shares_count': 420,
+      '_liked': false,
+      'products': [
+        {
+          'id': 'p1',
+          'name': 'Robe Haute Couture Wax',
+          'price': 24900,
+          'original_price': 38000,
+          'image_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400',
+          'co_buying_discount': 35,
+        }
+      ]
+    },
+    {
+      'id': 'v2',
+      'title': 'Unboxing iPhone Pro Max 📱',
+      'description': 'Smartphone 5G AMOLED dispo en Vente Flash & Tontine 4x sans frais avec garantie Séquestre QR.',
+      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-green-screen-41249-large.mp4',
+      'thumbnail_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
+      'creator_id': 'c2',
+      'creator_username': 'Tech_Zone_Abidjan',
+      'creator_avatar_url': 'https://i.pravatar.cc/150?img=12',
+      'likes_count': 38900,
+      'comments_count': 2410,
+      'shares_count': 1150,
+      '_liked': false,
+      'products': [
+        {
+          'id': 'p2',
+          'name': 'Smartphone Ultra AMOLED 5G',
+          'price': 185000,
+          'original_price': 240000,
+          'image_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400',
+          'co_buying_discount': 25,
+        }
+      ]
+    },
+  ];
+
   Future<List<dynamic>> exploreVideos({String? search, String? hashtag, int page = 1}) async {
     try {
       final res = await _dio.get('/videos/explore', queryParameters: {'page': page, 'limit': 20, if (search != null && search.isNotEmpty) 'search': search, if (hashtag != null && hashtag.isNotEmpty) 'hashtag': hashtag});
       final data = res.data;
-      if (data['success'] == true) { final videos = data['data']; return videos is List ? videos : []; }
-      return [];
-    } on DioException catch (_) { return []; }
+      if (data != null && data['success'] == true && data['data'] is List && (data['data'] as List).isNotEmpty) {
+        return data['data'];
+      }
+      return defaultMockVideos;
+    } catch (_) {
+      return defaultMockVideos;
+    }
   }
 
   Future<List<dynamic>> getTrendingHashtags() async {

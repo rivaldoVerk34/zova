@@ -83,7 +83,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> with SingleTickerProvider
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ));
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Impossible de renvoyer le code. Réessaie.', style: TextStyle(color: Colors.white)),
+          backgroundColor: ZovaColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ));
+      }
+    }
   }
 
   @override

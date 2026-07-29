@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/empty_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
@@ -104,11 +103,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> with TickerProviderStat
   );
 
   Widget _empty() => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const EmptyState(
-      icon: Icons.podcasts_rounded,
-      title: 'Aucun live en cours',
-      subtitle: 'Sois le premier à démarrer !',
-    ),
+    const _SignalPulse(),
+    const SizedBox(height: 28),
+    const Text('Aucun live en cours',
+      style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+    const SizedBox(height: 8),
+    Text('Sois le premier à démarrer !', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 14)),
     if (!kIsWeb) ...[
       const SizedBox(height: 8),
       GestureDetector(
@@ -699,3 +699,74 @@ class _Btn extends StatelessWidget {
 }
 
 class _Msg { final String user, text; const _Msg(this.user, this.text); }
+
+/// Animation de "signal de diffusion" : anneaux concentriques qui se propagent
+/// vers l'extérieur en boucle, évoquant une onde radio en attente — pensé
+/// spécifiquement pour l'identité ZOVA, pas un emprunt à une autre app.
+class _SignalPulse extends StatefulWidget {
+  const _SignalPulse();
+
+  @override
+  State<_SignalPulse> createState() => _SignalPulseState();
+}
+
+class _SignalPulseState extends State<_SignalPulse> with TickerProviderStateMixin {
+  late final List<AnimationController> _ctrls;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrls = List.generate(3, (i) {
+      final c = AnimationController(vsync: this, duration: const Duration(seconds: 2400 ~/ 1000 * 1))
+        ..repeat();
+      Future.delayed(Duration(milliseconds: i * 600), () {
+        if (mounted) c.repeat();
+      });
+      return c;
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in _ctrls) { c.dispose(); }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 140, height: 140,
+      child: Stack(alignment: Alignment.center, children: [
+        for (final ctrl in _ctrls)
+          AnimatedBuilder(
+            animation: ctrl,
+            builder: (context, child) {
+              final t = ctrl.value;
+              return Opacity(
+                opacity: (1 - t).clamp(0.0, 1.0) * 0.6,
+                child: Transform.scale(
+                  scale: 0.3 + t * 1.0,
+                  child: Container(
+                    width: 100, height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: ZovaColors.primary, width: 1.5),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        Container(
+          width: 72, height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: ZovaColors.gradientPrimary,
+            boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.4), blurRadius: 24, offset: const Offset(0, 8))],
+          ),
+          child: const Icon(Icons.podcasts_rounded, color: Colors.white, size: 32),
+        ),
+      ]),
+    );
+  }
+}

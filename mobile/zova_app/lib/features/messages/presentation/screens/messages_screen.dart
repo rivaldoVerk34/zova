@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import 'chat_screen.dart';
+import 'assistant_chat_screen.dart';
 
 class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
@@ -58,7 +59,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         _buildSearch(),
         Expanded(child: _loading
           ? const Center(child: CircularProgressIndicator(color: ZovaColors.primary, strokeWidth: 2))
-          : _filtered.isEmpty ? _buildEmpty() : _buildList()),
+          : (_filtered.isEmpty && _query.isNotEmpty) ? _buildEmpty() : _buildList()),
       ]),
     );
   }
@@ -128,15 +129,28 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     onRefresh: _load, color: ZovaColors.primary, backgroundColor: ZovaColors.bg2,
     child: ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 100),
-      itemCount: _filtered.length,
-      itemBuilder: (_, i) => _ConvCard(
-        conv: _filtered[i] as Map<String,dynamic>,
-        onTap: (convId, otherId, username, verified) => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => ChatScreen(
-            conversationId: convId, otherUserId: otherId,
-            otherUsername: username, otherVerified: verified,
-          ))).then((_) => _load()),
-      ),
+      itemCount: _filtered.length + (_query.isEmpty ? 1 : 0),
+      itemBuilder: (_, i) {
+        if (_query.isEmpty && i == 0) {
+          return _AssistantTile(onTap: () async {
+            final result = await ref.read(zovaApiProvider).getAssistantConversationId();
+            final convId = result['conversationId'] as String?;
+            if (convId != null && mounted) {
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => AssistantChatScreen(conversationId: convId)));
+            }
+          });
+        }
+        final index = _query.isEmpty ? i - 1 : i;
+        return _ConvCard(
+          conv: _filtered[index] as Map<String,dynamic>,
+          onTap: (convId, otherId, username, verified) => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => ChatScreen(
+              conversationId: convId, otherUserId: otherId,
+              otherUsername: username, otherVerified: verified,
+            ))).then((_) => _load()),
+        );
+      },
     ),
   );
 
@@ -316,6 +330,50 @@ class _ConvCard extends StatelessWidget {
               ],
             ]),
           ])),
+        ]),
+      ),
+    );
+  }
+}
+
+class _AssistantTile extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AssistantTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            colors: [ZovaColors.primary.withOpacity(0.16), ZovaColors.secondary.withOpacity(0.08)],
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: ZovaColors.primary.withOpacity(0.25)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 48, height: 48,
+            decoration: const BoxDecoration(gradient: ZovaColors.gradientPrimary, shape: BoxShape.circle),
+            child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [
+                Text('Assistant ZOVA', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                SizedBox(width: 6),
+                Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 14),
+              ]),
+              const SizedBox(height: 2),
+              Text("Toujours là pour t'aider", style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12)),
+            ]),
+          ),
+          Icon(Icons.chevron_right_rounded, color: ZovaColors.text3Dark),
         ]),
       ),
     );
