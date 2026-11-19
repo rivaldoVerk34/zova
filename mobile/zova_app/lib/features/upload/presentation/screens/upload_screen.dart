@@ -48,12 +48,22 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
         maxDuration: const Duration(minutes: 10),
       );
       if (picked != null && mounted) {
-        setState(() {
-          _videoPath     = picked.path;
-          _videoMimeType = picked.mimeType;
-          _videoFile     = File(picked.path);
-          _error         = null;
-        });
+        // Étape d'édition (trim + compression FFmpeg + filtres couleur + musique) avant upload
+        final result = await Navigator.of(context).push<Map<String, dynamic>>(
+          MaterialPageRoute(builder: (_) => VideoEditScreen(videoFile: picked), fullscreenDialog: true),
+        );
+        final file = (result?['file'] as XFile?) ?? picked;
+        final musicTrackId = result?['musicTrackId'] as String?;
+
+        if (mounted) {
+          setState(() {
+            _videoPath     = file.path;
+            _videoMimeType = file.mimeType;
+            _videoFile     = File(file.path);
+            _musicTrackId  = musicTrackId;
+            _error         = null;
+          });
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _error = 'Erreur sélection vidéo: $e');

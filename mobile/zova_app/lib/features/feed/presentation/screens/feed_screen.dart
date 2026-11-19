@@ -8,6 +8,7 @@ import 'package:zova_app/features/commerce/presentation/widgets/add_to_cart_shee
 import '../widgets/watch_reward_toaster.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/services/video_optimizer_service.dart';
 
 
 class FeedScreen extends ConsumerStatefulWidget {
@@ -287,6 +288,8 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
   bool _showProduct = false;
   bool _rewardRequested = false;
   bool _showRewardToaster = false;
+  bool _isSpeedingUp = false;
+  double _watchProgress = 0.0;
   int _coinsWon = 5;
   late AnimationController _heartAnim;
 
@@ -300,31 +303,53 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
   @override
   void didUpdateWidget(_VideoCard old) {
     super.didUpdateWidget(old);
-    if (widget.isActive && !old.isActive && _initialized) _ctrl?.play();
-    else if (!widget.isActive && old.isActive) _ctrl?.pause();
+    if (widget.isActive && !old.isActive && _initialized) {
+      _ctrl?.play();
+    } else if (!widget.isActive && old.isActive) {
+      _ctrl?.pause();
+      // Remet la vitesse à 1.0 si l'utilisateur changeait de page
+      if (_isSpeedingUp) {
+        _ctrl?.setPlaybackSpeed(1.0);
+        _isSpeedingUp = false;
+      }
+    }
   }
 
   Future<void> _initVideo() async {
-    final url = widget.video['video_url'] as String? ?? '';
-    if (url.isEmpty) return;
+    final rawUrl = widget.video['video_url'] as String? ?? '';
+    if (rawUrl.isEmpty) return;
+
+    // Optimisation de bande passante & mode éco données ZOVA (-60% data)
+    final optimizedUrl = VideoOptimizerService.instance.optimizeVideoUrl(rawUrl);
+
     try {
-      _ctrl = VideoPlayerController.networkUrl(Uri.parse(url));
+      _ctrl?.removeListener(_videoListener);
+      _ctrl?.dispose();
+      _ctrl = VideoPlayerController.networkUrl(Uri.parse(optimizedUrl));
       await _ctrl!.initialize();
       _ctrl!.setLooping(true);
       _ctrl!.setVolume(_muted ? 0 : 1);
       _ctrl!.addListener(_videoListener);
       if (widget.isActive) _ctrl!.play();
       if (mounted) setState(() => _initialized = true);
+
+      // Suivi de l'estimation de bande passante économisée
+      VideoOptimizerService.instance.trackDataSaved();
     } catch (_) {}
   }
 
   void _videoListener() {
-    if (_ctrl == null || _rewardRequested || !widget.isActive) return;
+    if (_ctrl == null || !widget.isActive) return;
     final total = _ctrl!.value.duration.inMilliseconds;
     final pos = _ctrl!.value.position.inMilliseconds;
-    if (total > 0 && pos > 0) {
+    if (total > 0 && pos >= 0) {
+      final currentProgress = (pos / total).clamp(0.0, 1.0);
+      if ((currentProgress - _watchProgress).abs() > 0.02 && mounted) {
+        setState(() => _watchProgress = currentProgress);
+      }
+
       final pct = (pos / total * 100).toInt();
-      if (pct >= 80) {
+      if (pct >= 80 && !_rewardRequested) {
         _rewardRequested = true;
         _claimReward(pct);
       }
@@ -349,7 +374,30 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
   }
 
   @override
-  void dispose() { _ctrl?.removeListener(_videoListener); _heartAnim.dispose(); _ctrl?.dispose(); super.dispose(); }
+  void dispose() {
+    _ctrl?.removeListener(_videoListener);
+    _heartAnim.dispose();
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  void _toggleDataSaver() async {
+    final opt = VideoOptimizerService.instance;
+    final nextMode = opt.isDataSaverActive ? VideoQualityMode.highDef : VideoQualityMode.dataSaver;
+    await opt.setQualityMode(nextMode);
+    HapticFeedback.mediumImpact();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(opt.isDataSaverActive
+            ? '🌿 Mode Éco Données activé (Jusqu\'à 70% d\'économie)'
+            : '💎 Mode Haute Définition activé'),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: opt.isDataSaverActive ? const Color(0xFF10B981) : ZovaColors.primary,
+      ));
+      _initVideo();
+    }
+  }
 
   void _doubleTap() {
     HapticFeedback.mediumImpact();
@@ -400,6 +448,15 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
 
     return GestureDetector(
       onDoubleTap: _doubleTap,
+      onLongPressStart: (_) {
+        HapticFeedback.lightImpact();
+        _ctrl?.setPlaybackSpeed(2.0);
+        setState(() => _isSpeedingUp = true);
+      },
+      onLongPressEnd: (_) {
+        _ctrl?.setPlaybackSpeed(1.0);
+        setState(() => _isSpeedingUp = false);
+      },
       child: SizedBox.expand(child: Stack(fit: StackFit.expand, children: [
 
         // ── Vidéo ──
@@ -421,6 +478,89 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
           scale: CurvedAnimation(parent: _heartAnim, curve: Curves.elasticOut),
           child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 120),
         )),
+
+        // ── HUD Vitesse Rapide 2X (Pression Longue) ──
+        if (_isSpeedingUp)
+          Positioned(
+            top: 60, left: 0, right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.8),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: ZovaColors.accent, width: 1.5),
+                  boxShadow: [
+                    BoxShadow(color: ZovaColors.accent.withOpacity(0.4), blurRadius: 15),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bolt_rounded, color: ZovaColors.accent, size: 20),
+                    SizedBox(width: 6),
+                    Text(
+                      '⚡ 2X VITESSE RAPIDE',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+        // ── Data Saver Badge / Toggle Interactif ──
+        Positioned(
+          top: 16, left: 16,
+          child: GestureDetector(
+            onTap: _toggleDataSaver,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: VideoOptimizerService.instance.isDataSaverActive
+                      ? ZovaColors.success
+                      : Colors.white24,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    VideoOptimizerService.instance.isDataSaverActive
+                        ? Icons.energy_savings_leaf_rounded
+                        : Icons.hd_rounded,
+                    color: VideoOptimizerService.instance.isDataSaverActive
+                        ? ZovaColors.success
+                        : Colors.white70,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    VideoOptimizerService.instance.isDataSaverActive
+                        ? 'Éco -60% Data'
+                        : 'HD 1080p',
+                    style: TextStyle(
+                      color: VideoOptimizerService.instance.isDataSaverActive
+                          ? ZovaColors.success
+                          : Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
 
         // ── Toast Récompense Coins TikTok-Style ──
         if (_showRewardToaster)
@@ -573,6 +713,42 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
         Positioned(
           right: 12, bottom: 80,
           child: Column(children: [
+            // ── Compteur Circulaire de Récompense Pièces (Gamification Visuelle) ──
+            _SideAction(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: CircularProgressIndicator(
+                      value: (_watchProgress / 0.8).clamp(0.0, 1.0),
+                      strokeWidth: 2.5,
+                      backgroundColor: Colors.white12,
+                      valueColor: AlwaysStoppedAnimation(
+                        _rewardRequested ? ZovaColors.success : const Color(0xFFFFD700),
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    _rewardRequested ? Icons.check_circle_rounded : Icons.monetization_on_rounded,
+                    color: _rewardRequested ? ZovaColors.success : const Color(0xFFFFD700),
+                    size: 20,
+                  ),
+                ],
+              ),
+              label: _rewardRequested ? 'Reçu !' : '${(_watchProgress * 100).toInt()}%',
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(_rewardRequested
+                      ? 'Récompense de visionnage déjà obtenue pour cette vidéo !'
+                      : 'Regarde au moins 80% de la vidéo pour débloquer tes ZOVA Coins !'),
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                ));
+              },
+            ),
+
             _SideAction(
               child: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 color: liked ? Colors.red : Colors.white, size: 28),

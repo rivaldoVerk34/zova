@@ -1,6 +1,8 @@
 import { ApiResponse, ProductItem, ViewState } from '../types';
 
-const API_BASE_URL = 'http://localhost:3000/api/v1';
+const API_BASE_URL = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_URL)
+  ? `${(import.meta as any).env.VITE_API_URL}/api/v1`
+  : 'http://localhost:3001/api/v1';
 
 export async function fetchProducts(simulatedState: ViewState, searchFilter: string = ''): Promise<ApiResponse<ProductItem[]>> {
   if (simulatedState === 'error') {

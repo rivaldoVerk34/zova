@@ -592,11 +592,6 @@ class ZovaApi {
     on DioException catch (_) { return []; }
   }
 
-  Future<int> getCoinBalance() async {
-    try { final res = await _dio.get('/payments/coins/balance'); final data = res.data['data']; return (data?['balance'] as num?)?.toInt() ?? 0; }
-    on DioException catch (_) { return 0; }
-  }
-
   Future<void> sendGift({required String liveId, required String giftId, required int quantity}) async {
     try { await _dio.post('/live/$liveId/gift', data: {'giftId': giftId, 'quantity': quantity}); }
     on DioException catch (e) {

@@ -842,7 +842,8 @@ class _GiftSheetState extends State<_GiftSheet> {
 
   Future<void> _loadCoins() async {
     try {
-      final bal = await widget.api.getCoinBalance();
+      final res = await widget.api.getCoinBalance();
+      final bal = int.tryParse(res['balance']?.toString() ?? '0') ?? 0;
       if (mounted) setState(() => _coins = bal);
     } catch (_) {}
   }

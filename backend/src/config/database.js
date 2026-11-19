@@ -16,7 +16,7 @@ const pool = new Pool({
 // Pool applicatif — soumis à RLS. Utilisé pour tout le reste de l'application,
 // une fois l'utilisateur authentifié.
 const appPool = new Pool({
-  connectionString: process.env.DATABASE_APP_URL,
+  connectionString: process.env.DATABASE_APP_URL || process.env.DATABASE_URL,
   max: 30,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
