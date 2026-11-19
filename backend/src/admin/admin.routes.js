@@ -15,6 +15,10 @@ const validate = (req, res, next) => {
 // Toutes les routes admin exigent moderator/admin/superadmin
 router.use(authenticate, requireRole('moderator', 'admin', 'superadmin'));
 
+// ── Statistiques et Analytics ──────────────────────────────
+router.get('/overview', adminController.getDashboardOverview);
+router.get('/revenues', adminController.getRevenueStats);
+
 router.post('/users/:userId/ban',
   [param('userId').isUUID(), body('reason').optional().isString().isLength({ max: 500 })],
   validate,

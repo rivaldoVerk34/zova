@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../api/zova_api.dart';
 
 // Handler pour les messages en background (top-level function obligatoire)
 @pragma('vm:entry-point')
@@ -50,10 +51,18 @@ class PushNotificationService {
     await _localNotif.initialize(initSettings,
       onDidReceiveNotificationResponse: (details) => _handleTap(details.payload));
 
-    // FCM token
+    // FCM token — récupéré et envoyé au backend pour notifications push
     try {
       final token = await _messaging.getToken();
       debugPrint('🔑 FCM Token: $token');
+      if (token != null) {
+        // Enregistrement côté serveur (non bloquant, échec silencieux)
+        await _registerTokenOnServer(token).catchError((_) {});
+      }
+      // Écoute du rafraîchissement du token (rotation auto par FCM)
+      _messaging.onTokenRefresh.listen((newToken) {
+        _registerTokenOnServer(newToken).catchError((_) {});
+      });
     } catch (e) {
       debugPrint('⚠️ Impossible de récupérer le token FCM: $e');
     }
@@ -92,6 +101,20 @@ class PushNotificationService {
   }
 
   static Future<String?> getToken() => _messaging.getToken();
+
+  /// Envoie le token FCM au backend ZOVA pour notifications push personnalisées.
+  static Future<void> _registerTokenOnServer(String token) async {
+    final api = ZovaApi(); // instance stateless légère
+    await api.registerFcmToken(token);
+  }
+
+  /// Appelé après login pour (re)synchroniser le token FCM.
+  static Future<void> syncTokenAfterLogin(ZovaApi api) async {
+    try {
+      final token = await _messaging.getToken();
+      if (token != null) await api.registerFcmToken(token);
+    } catch (_) {/* silencieux */}
+  }
 
   static void _handleTap(String? route) {
     if (route == null || route.isEmpty) return;

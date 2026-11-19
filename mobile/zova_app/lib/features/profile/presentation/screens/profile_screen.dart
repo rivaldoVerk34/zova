@@ -21,6 +21,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   List<dynamic> _videos = [];
   bool _loading = true;
   bool _uploadingAvatar = false;
+  int _coins = 0;
 
   @override
   void initState() {
@@ -39,12 +40,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       final results = await Future.wait([
         api.getMyProfile().catchError((_) => <String,dynamic>{}),
         api.getUserVideos(user?.username ?? '').catchError((_) => <dynamic>[]),
+        api.getCoinBalance().catchError((_) => <String,dynamic>{}),
       ]);
       final profileData = results[0] as Map<String,dynamic>?;
       var videos = (results[1] as List?) ?? [];
+      final coinsData = results[2] as Map<String,dynamic>?;
+      final coins = int.tryParse(coinsData?['balance']?.toString() ?? '0') ?? 0;
       if (mounted) setState(() {
         _profile = (profileData?.isEmpty ?? true) ? _buildFallbackProfile(user) : profileData;
         _videos  = videos;
+        _coins   = coins;
         _loading = false;
       });
     } catch (_) {
@@ -52,6 +57,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       if (mounted) setState(() {
         _profile = _buildFallbackProfile(user);
         _videos  = [];
+        _coins   = 0;
         _loading = false;
       });
     }
@@ -175,6 +181,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             backgroundColor: ZovaColors.bg1,
             automaticallyImplyLeading: false,
             actions: [
+              GestureDetector(
+                onTap: () => context.push('/wallet'),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFFFA500)]),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFFFFD700).withOpacity(0.3), blurRadius: 6),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.monetization_on_rounded, color: Colors.black87, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$_coins',
+                        style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               IconButton(
                 icon: const Icon(Icons.settings_outlined, color: Colors.white),
                 onPressed: () => context.push('/settings'),
@@ -406,9 +437,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Widget _buildServicesBar(BuildContext context) {
-    // Couleurs de marque ZOVA plutôt que des teintes Material génériques.
+    // Hubs de monétisation, gamification et sécurité ZOVA
     final services = [
-      {'icon': Icons.account_balance_wallet_rounded, 'label': 'Wallet', 'route': '/wallet', 'color': ZovaColors.accent},
+      {'icon': Icons.account_balance_wallet_rounded, 'label': 'Portefeuille', 'route': '/wallet', 'color': ZovaColors.accent},
+      {'icon': Icons.stars_rounded, 'label': 'Roue Cadeaux', 'route': '/rewards/wheel', 'color': ZovaColors.gold},
+      {'icon': Icons.qr_code_scanner_rounded, 'label': 'Séquestre QR', 'route': '/escrow/qr', 'color': ZovaColors.success},
+      {'icon': Icons.card_giftcard_rounded, 'label': 'Ambassadeur', 'route': '/ambassador', 'color': ZovaColors.primary},
+      {'icon': Icons.bolt_rounded, 'label': 'Flash Sales', 'route': '/flash-sales', 'color': const Color(0xFFFF6B00)},
       {'icon': Icons.public_rounded, 'label': 'Impact', 'route': '/impact', 'color': ZovaColors.secondary},
     ];
 
@@ -425,7 +460,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           return GestureDetector(
             onTap: () => context.push(s['route'] as String),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: color.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(16),
@@ -433,8 +468,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(s['icon'] as IconData, color: color, size: 18),
-                const SizedBox(width: 6),
-                Text(s['label'] as String, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 8),
+                Text(s['label'] as String, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
               ]),
             ),
           );

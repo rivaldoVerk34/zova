@@ -54,3 +54,11 @@ export async function unbanUser(targetUserId, moderatorId, reason) {
   await redis.del(`session:${targetUserId}`);
   return updated;
 }
+
+export async function getRevenueStats(query = {}) {
+  return await adminRepo.fetchRevenueStats(query);
+}
+
+export async function getDashboardOverview() {
+  return await adminRepo.fetchDashboardOverview();
+}
