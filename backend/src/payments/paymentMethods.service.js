@@ -70,7 +70,7 @@ export async function listTransactions(userId, query) {
   };
 }
 
-export async function requestWithdrawal(userId, { amount, paymentMethodId }) {
+export async function requestWithdrawal(userId, { amount, paymentMethodId, isExpress = false }) {
   // Filtre UX rapide seulement — évite d'ouvrir une transaction pour un cas évident.
   // La vraie protection contre deux retraits simultanés est le verrou de ligne +
   // revérification DANS processWithdrawal (repository), pas ce check-ci.
@@ -82,9 +82,21 @@ export async function requestWithdrawal(userId, { amount, paymentMethodId }) {
   const method = await methodsRepo.findMethodById(paymentMethodId, userId);
   if (!method) throw new NotFoundError('Méthode de paiement introuvable');
 
-  await methodsRepo.processWithdrawal(userId, wallet.id, amount, wallet.currency_code, method);
+  const result = await methodsRepo.processWithdrawal(
+    userId,
+    wallet.id,
+    amount,
+    wallet.currency_code,
+    method,
+    Boolean(isExpress)
+  );
 
-  return { amount, currencyCode: wallet.currency_code };
+  return {
+    amount,
+    currencyCode: wallet.currency_code,
+    isExpress: Boolean(isExpress),
+    ...result,
+  };
 }
 
 export async function listCoinPackages() {

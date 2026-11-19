@@ -217,6 +217,36 @@ export async function processGiftTransaction({ streamId, senderId, recipientId, 
       WHERE id = $2
     `, [creatorEarnings, streamId]);
 
+    // Enregistrer la part plateforme (50% de la valeur des cadeaux) dans platform_revenues
+    const platformRevenueXof = Math.round((totalCoins * 0.5) * 10); // 1 coin = 10 FCFA
+    if (platformRevenueXof > 0) {
+      await client.query(
+        `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+         VALUES ('live_gift_platform_share', $1, $2, 'XOF', $3)`,
+        [streamId, platformRevenueXof, JSON.stringify({ senderId, recipientId, giftId, quantity, totalCoins })]
+      );
+    }
+
+    // Si ce live participe à une Battle PK active, mettre à jour le score du duel
+    const battleRes = await client.query(
+      `SELECT id, host_stream_id, challenger_stream_id FROM live_battles
+       WHERE (host_stream_id = $1 OR challenger_stream_id = $1)
+         AND status = 'active' AND ends_at > NOW()
+       LIMIT 1 FOR UPDATE`,
+      [streamId]
+    );
+    if (battleRes.rows.length > 0) {
+      const battle = battleRes.rows[0];
+      const isHost = battle.host_stream_id === streamId;
+      await client.query(
+        `UPDATE live_battles
+         SET host_points = host_points + $1,
+             challenger_points = challenger_points + $2
+         WHERE id = $3`,
+        [isHost ? totalCoins : 0, !isHost ? totalCoins : 0, battle.id]
+      );
+    }
+
     await client.query(`
       INSERT INTO live_chat_messages (stream_id, user_id, content, type, metadata)
       VALUES ($1, $2, $3, 'gift', $4)

@@ -1033,6 +1033,36 @@ class _ShareSheet extends StatelessWidget {
             ]),
           )).toList(),
         ),
+        const SizedBox(height: 20),
+        GestureDetector(
+          onTap: () {
+            Navigator.pop(context);
+            context.push('/promote', extra: {
+              'videoId': video['id'],
+              'thumbnail': video['thumbnail_url'],
+              'title': video['title'] ?? '',
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF3B30), Color(0xFFFF8A00)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text('Booster avec ZOVA Promote 🚀', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+              ],
+            ),
+          ),
+        ),
       ]),
     );
   }

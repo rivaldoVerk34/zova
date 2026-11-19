@@ -179,3 +179,4 @@ export async function cancelAutoRenew(userId) {
   if (!rowCount) throw new NotFoundError('Aucun abonnement actif trouvé');
   return { success: true, message: 'Le renouvellement automatique a été désactivé.' };
 }
+

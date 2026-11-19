@@ -95,3 +95,4 @@ CREATE POLICY subscriptions_user_own ON subscriptions
 
 -- 5. Ajout de subscription dans txn_type
 ALTER TYPE txn_type ADD VALUE IF NOT EXISTS 'subscription';
+

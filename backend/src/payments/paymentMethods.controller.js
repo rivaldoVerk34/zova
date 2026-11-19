@@ -43,8 +43,12 @@ export async function listTransactions(req, res, next) {
 
 export async function withdraw(req, res, next) {
   try {
-    const { amount, currencyCode } = await methodsService.requestWithdrawal(req.user.id, req.body);
-    res.json({ success: true, message: `Retrait de ${amount} ${currencyCode} en cours. Traitement sous 24-48h.` });
+    const { amount, currencyCode, isExpress, netPayout, feeAmount } =
+      await methodsService.requestWithdrawal(req.user.id, req.body);
+    const msg = isExpress
+      ? `⚡ Retrait Express initié ! ${netPayout} ${currencyCode} seront transférés en moins de 60 secondes (frais: ${feeAmount} ${currencyCode}).`
+      : `Retrait standard de ${netPayout} ${currencyCode} en cours. Traitement sous 24-48h (frais: ${feeAmount} ${currencyCode}).`;
+    res.json({ success: true, message: msg, data: { amount, netPayout, feeAmount, isExpress } });
   } catch (err) { next(err); }
 }
 

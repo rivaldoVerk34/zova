@@ -278,6 +278,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     bool loadingMethods = true;
     String? withdrawError;
     bool isSubmitting = false;
+    bool isExpress = false;
 
     showModalBottomSheet(
       context: context,
@@ -298,7 +299,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           }
 
           final enteredAmount = double.tryParse(amountCtrl.text) ?? 0;
-          final fee = enteredAmount * 0.015;
+          final feeRate = isExpress ? 0.035 : 0.015;
+          final fee = enteredAmount * feeRate;
           final netPayout = (enteredAmount - fee).clamp(0, double.infinity);
 
           return Padding(
@@ -336,11 +338,81 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     ),
                     onChanged: (_) => setModalState(() {}),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+                  const Text('Délai de virement :', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(() => isExpress = false),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: !isExpress ? ZovaColors.primary.withOpacity(0.2) : const Color(0xFF1B1B2C),
+                              border: Border.all(
+                                color: !isExpress ? ZovaColors.primary : Colors.white12,
+                                width: !isExpress ? 1.5 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(Icons.schedule_rounded, size: 16, color: !isExpress ? ZovaColors.primary : Colors.white54),
+                                    const SizedBox(width: 6),
+                                    const Text('Standard', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                const Text('Délai 24h • Frais 1.5%', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(() => isExpress = true),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: isExpress ? const Color(0xFFFFB800).withOpacity(0.2) : const Color(0xFF1B1B2C),
+                              border: Border.all(
+                                color: isExpress ? const Color(0xFFFFB800) : Colors.white12,
+                                width: isExpress ? 1.5 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(Icons.bolt_rounded, size: 16, color: isExpress ? const Color(0xFFFFB800) : Colors.white54),
+                                    const SizedBox(width: 6),
+                                    const Text('Express ⚡', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                const Text('< 60 secondes • Frais 3.5%', style: TextStyle(color: Color(0xFFFFD56B), fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Frais de traitement plateforme (1.5%):', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      Text('Frais de traitement (${(feeRate * 100).toStringAsFixed(1)}%):', style: const TextStyle(color: Colors.white54, fontSize: 12)),
                       Text('${fee.toStringAsFixed(2)} $currency', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                     ],
                   ),
@@ -400,7 +472,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     width: double.infinity, height: 48,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ZovaColors.primary,
+                        backgroundColor: isExpress ? const Color(0xFFFF8A00) : ZovaColors.primary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: (isSubmitting || selectedMethodId == null || enteredAmount <= 0 || enteredAmount > available)
@@ -409,7 +481,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             setModalState(() { isSubmitting = true; withdrawError = null; });
                             try {
                               final api = ref.read(zovaApiProvider);
-                              final res = await api.requestWithdrawal(amount: enteredAmount, paymentMethodId: selectedMethodId!);
+                              final res = await api.requestWithdrawal(
+                                amount: enteredAmount,
+                                paymentMethodId: selectedMethodId!,
+                                isExpress: isExpress,
+                              );
                               if (mounted) {
                                 HapticFeedback.heavyImpact();
                                 Navigator.pop(ctx);

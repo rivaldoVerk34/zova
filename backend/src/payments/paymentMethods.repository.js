@@ -98,7 +98,7 @@ export async function findMethodById(id, userId) {
 // la vérification faite plus haut dans le service (avant l'appel) est juste un
 // premier filtre pour l'UX, elle ne protège PAS contre deux retraits simultanés.
 // Seule cette revérification sous verrou empêche un solde de passer en négatif.
-export async function processWithdrawal(userId, walletId, amount, currencyCode, method) {
+export async function processWithdrawal(userId, walletId, amount, currencyCode, method, isExpress = false) {
   return db.transaction(async (trx) => {
     const { rows } = await trx.query(
       `SELECT available_balance FROM creator_wallets WHERE user_id = $1 FOR UPDATE`,
@@ -111,7 +111,7 @@ export async function processWithdrawal(userId, walletId, amount, currencyCode, 
       throw err;
     }
 
-    // Vérifier si l'utilisateur est membre VIP Gold (0% frais de retrait)
+    // Vérifier si l'utilisateur est membre VIP Gold
     const userRes = await trx.query(
       `SELECT is_premium, premium_until FROM users WHERE id = $1`,
       [userId]
@@ -121,7 +121,11 @@ export async function processWithdrawal(userId, walletId, amount, currencyCode, 
       userRes.rows[0]?.premium_until &&
       new Date(userRes.rows[0].premium_until) > new Date()
     );
-    const feeRate = isPremium ? 0.0 : 0.015;
+
+    // Taux de commission :
+    // Standard : 1.5% (0% pour VIP)
+    // Express (< 60s) : 3.5% (1.0% pour VIP)
+    const feeRate = isExpress ? (isPremium ? 0.01 : 0.035) : (isPremium ? 0.0 : 0.015);
     const feeAmount = Math.round(parseFloat(amount) * feeRate * 100) / 100;
     const netPayout = Math.max(0, parseFloat(amount) - feeAmount);
 
@@ -130,16 +134,17 @@ export async function processWithdrawal(userId, walletId, amount, currencyCode, 
       [amount, userId]
     );
     await trx.query(`
-      INSERT INTO payouts (creator_id, wallet_id, amount, currency_code, status, payout_method, destination_account)
-      VALUES ($1,$2,$3,$4,'pending',$5,$6)
-    `, [userId, walletId, netPayout, currencyCode, method.type, method.mobile_number || method.last_four || 'N/A']);
+      INSERT INTO payouts (creator_id, wallet_id, amount, currency_code, status, payout_method, destination_account, is_express, fee_amount)
+      VALUES ($1,$2,$3,$4,'pending',$5,$6,$7,$8)
+    `, [userId, walletId, netPayout, currencyCode, method.type, method.mobile_number || method.last_four || 'N/A', isExpress, feeAmount]);
 
-    // Si utilisateur non VIP, enregistrer les frais de retrait dans platform_revenues
+    // Enregistrer les frais dans platform_revenues
     if (feeAmount > 0) {
+      const source = isExpress ? 'withdrawal_fee_express' : 'withdrawal_fee';
       await trx.query(
         `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
-         VALUES ('withdrawal_fee', $1, $2, $3, $4)`,
-        [userId, feeAmount, currencyCode || 'XOF', JSON.stringify({ grossAmount: amount, feeRate: 0.015 })]
+         VALUES ($1, $2, $3, $4, $5)`,
+        [source, userId, feeAmount, currencyCode || 'XOF', JSON.stringify({ grossAmount: amount, feeRate, isExpress, isPremium })]
       );
     }
 
@@ -147,6 +152,8 @@ export async function processWithdrawal(userId, walletId, amount, currencyCode, 
       `INSERT INTO audit_logs (user_id,action,entity_type,entity_id) VALUES ($1,'wallet.withdraw_requested','user',$1)`,
       [userId]
     );
+
+    return { netPayout, feeAmount, isExpress };
   });
 }
 

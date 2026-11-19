@@ -369,7 +369,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     final thumb = v['thumbnail_url'] as String?;
                     final views = v['views_count'] as int? ?? 0;
                     return GestureDetector(
-                      onTap: () {},
+                      onTap: () {
+                        showModalBottomSheet(
+                          context: context,
+                          backgroundColor: const Color(0xFF161626),
+                          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                          builder: (ctx) => SafeArea(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(height: 12),
+                                Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+                                const SizedBox(height: 16),
+                                ListTile(
+                                  leading: const Icon(Icons.rocket_launch_rounded, color: Color(0xFFFF3B30)),
+                                  title: const Text('Booster avec ZOVA Promote 🚀', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                  subtitle: const Text('Multipliez vos vues réelles et vos commandes', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    context.push('/promote', extra: {
+                                      'videoId': v['id'],
+                                      'thumbnail': thumb,
+                                      'title': v['title'] ?? '',
+                                    });
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                       child: Stack(fit: StackFit.expand, children: [
                         thumb != null
                           ? Image.network(thumb, fit: BoxFit.cover,
@@ -377,6 +406,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                                 child: const Center(child: Text('🎬', style: TextStyle(fontSize: 32)))))
                           : Container(color: ZovaColors.bg3,
                               child: const Center(child: Text('🎬', style: TextStyle(fontSize: 32)))),
+                        Positioned(
+                          top: 6, right: 6,
+                          child: GestureDetector(
+                            onTap: () {
+                              context.push('/promote', extra: {
+                                'videoId': v['id'],
+                                'thumbnail': thumb,
+                                'title': v['title'] ?? '',
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.7),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFFF3B30), width: 1),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.rocket_launch_rounded, color: Color(0xFFFF3B30), size: 10),
+                                  SizedBox(width: 3),
+                                  Text('Boost', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                         Positioned(bottom: 4, left: 4, child: Row(children: [
                           const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 14),
                           const SizedBox(width: 2),

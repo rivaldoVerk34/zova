@@ -94,6 +94,23 @@ export async function getFeed(userId, page, limit = FEED_PAGE_SIZE) {
     .slice(0, limit)
     .map(({ _finalScore, ...v }) => v);
 
+  // Injection native d'une vidéo sponsorisée (ZOVA Promote) en 2ème position
+  if (page === 1) {
+    try {
+      const { getActivePromotedVideoIds } = await import('./promote.service.js');
+      const promoted = await getActivePromotedVideoIds(1);
+      if (promoted.length > 0) {
+        const promo = promoted[0];
+        const [promotedRow] = await videosRepo.hydrateFeedVideos([promo.video_id], userId);
+        if (promotedRow && !boosted.some(v => v.id === promotedRow.id)) {
+          promotedRow.is_promoted = true;
+          promotedRow.promotion_id = promo.id;
+          boosted.splice(1, 0, promotedRow);
+        }
+      }
+    } catch (_) {}
+  }
+
   await videosRepo.cacheFeed(cacheKey, boosted);
 
   return { data: boosted, cached: false, page, limit };

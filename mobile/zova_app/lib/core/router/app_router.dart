@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/auth_provider.dart';
@@ -37,6 +36,7 @@ import '../../features/creator/presentation/screens/creator_dashboard_screen.dar
 import '../../features/upload/presentation/screens/upload_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/messages/presentation/screens/messages_screen.dart';
+import '../../features/upload/presentation/screens/video_promote_screen.dart';
 import '../../../models/order.dart';
 import '../../features/commerce/presentation/screens/checkout_screen.dart';
 import '../../features/discover/presentation/screens/wheel_reward_screen.dart';
@@ -122,6 +122,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/escrow/qr',     builder: (_, __) => const EscrowQrScannerScreen()),
       GoRoute(path: '/verification',  builder: (_, __) => const VerificationRequestScreen()),
       GoRoute(path: '/premium',       builder: (_, __) => const PremiumSubscriptionScreen()),
+      GoRoute(
+        path: '/promote',
+        builder: (_, state) {
+          final extra = (state.extra as Map<String, dynamic>?) ?? {};
+          return VideoPromoteScreen(
+            videoId: extra['videoId'] as String? ?? (state.uri.queryParameters['videoId'] ?? ''),
+            videoThumbnail: extra['thumbnail'] as String?,
+            videoTitle: extra['title'] as String?,
+          );
+        },
+      ),
     ],
     errorBuilder: (context, state) => Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),

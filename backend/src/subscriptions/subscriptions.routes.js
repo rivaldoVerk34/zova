@@ -27,3 +27,4 @@ router.post(
 router.post('/cancel', authenticate, subController.cancelRenew);
 
 export default router;
+

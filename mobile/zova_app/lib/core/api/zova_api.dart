@@ -453,12 +453,62 @@ class ZovaApi {
   Future<Map<String, dynamic>> requestWithdrawal({
     required double amount,
     required String paymentMethodId,
+    bool isExpress = false,
   }) async {
     final res = await _dio.post('/payments/wallet/withdraw', data: {
       'amount': amount,
       'paymentMethodId': paymentMethodId,
+      'isExpress': isExpress,
     });
     return res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : {};
+  }
+
+  // ── ZOVA PROMOTE (Sponsorisation Vidéo) ───────────────────────
+  Future<List<dynamic>> getPromotionPackages() async {
+    try {
+      final res = await _dio.get('/videos/promote/packages');
+      return (res.data['data'] is List) ? res.data['data'] as List : [];
+    } on DioException catch (_) { return []; }
+  }
+
+  Future<Map<String, dynamic>> launchPromotion({
+    required String videoId,
+    String? packageId,
+    double? customBudget,
+  }) async {
+    final res = await _dio.post('/videos/promote/launch', data: {
+      'videoId': videoId,
+      if (packageId != null) 'packageId': packageId,
+      if (customBudget != null) 'customBudget': customBudget,
+    });
+    return (res.data['data'] is Map<String, dynamic>) ? res.data['data'] as Map<String, dynamic> : {};
+  }
+
+  Future<List<dynamic>> getMyPromotions() async {
+    try {
+      final res = await _dio.get('/videos/promote/my-campaigns');
+      return (res.data['data'] is List) ? res.data['data'] as List : [];
+    } on DioException catch (_) { return []; }
+  }
+
+  // ── LIVE BATTLES PK (Duels & 50/50 Split Cadeaux) ─────────────
+  Future<Map<String, dynamic>> startLiveBattle({
+    required String hostStreamId,
+    required String challengerStreamId,
+    int durationSeconds = 300,
+  }) async {
+    final res = await _dio.post('/live/$hostStreamId/battle/start', data: {
+      'challengerStreamId': challengerStreamId,
+      'durationSeconds': durationSeconds,
+    });
+    return (res.data['data'] is Map<String, dynamic>) ? res.data['data'] as Map<String, dynamic> : {};
+  }
+
+  Future<Map<String, dynamic>?> getActiveBattle(String streamId) async {
+    try {
+      final res = await _dio.get('/live/$streamId/battle');
+      return (res.data['data'] is Map<String, dynamic>) ? res.data['data'] as Map<String, dynamic> : null;
+    } on DioException catch (_) { return null; }
   }
 
   Future<Map<String, dynamic>> publishVideo({

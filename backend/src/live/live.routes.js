@@ -61,4 +61,35 @@ router.get('/:id/viewers', liveController.getViewers);
 router.post('/:id/join', authenticate, liveController.join);
 router.post('/:id/leave', authenticate, liveController.leave);
 
+// ── LIVE BATTLES PK (Duels de créateurs avec score & cadeaux) ─
+import * as battleService from './liveBattle.service.js';
+
+router.post(
+  '/:id/battle/start',
+  authenticate,
+  [
+    body('challengerStreamId').isUUID().withMessage('challengerStreamId UUID requis'),
+    body('durationSeconds').optional().isInt({ min: 60, max: 1800 }),
+  ],
+  validate,
+  async (req, res, next) => {
+    try {
+      const battle = await battleService.startBattle(
+        req.user.id,
+        req.params.id,
+        req.body.challengerStreamId,
+        req.body.durationSeconds || 300
+      );
+      res.status(201).json({ success: true, data: battle });
+    } catch (err) { next(err); }
+  }
+);
+
+router.get('/:id/battle', async (req, res, next) => {
+  try {
+    const battle = await battleService.getActiveBattle(req.params.id);
+    res.json({ success: true, data: battle });
+  } catch (err) { next(err); }
+});
+
 export default router;

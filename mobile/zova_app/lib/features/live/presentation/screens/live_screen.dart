@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -345,6 +346,8 @@ class _BroadcastScreenState extends ConsumerState<_BroadcastScreen> {
   bool _muted = false, _camOff = false, _loading = true;
   int _viewers = 0, _secs = 0;
   String? _liveId, _error;
+  Timer? _battlePoller;
+  Map<String, dynamic>? _activeBattle;
 
   @override
   void initState() { super.initState(); _init(); }
@@ -374,12 +377,97 @@ class _BroadcastScreenState extends ConsumerState<_BroadcastScreen> {
           clientRoleType: ClientRoleType.clientRoleBroadcaster,
           channelProfile: ChannelProfileType.channelProfileLiveBroadcasting));
       setState(() => _loading = false);
+      _startBattlePolling();
       Stream.periodic(const Duration(seconds: 1)).listen((_) { if (mounted) setState(() => _secs++); });
     } catch (e) { setState(() { _error = e.toString(); _loading = false; }); }
   }
 
+  void _startBattlePolling() {
+    _battlePoller?.cancel();
+    _battlePoller = Timer.periodic(const Duration(seconds: 3), (_) async {
+      if (_liveId == null) return;
+      try {
+        final battle = await ref.read(zovaApiProvider).getActiveBattle(_liveId!);
+        if (mounted) setState(() => _activeBattle = battle);
+      } catch (_) {}
+    });
+  }
+
   @override
-  void dispose() { _engine?.leaveChannel(); _engine?.release(); _chatCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _battlePoller?.cancel();
+    _engine?.leaveChannel();
+    _engine?.release();
+    _chatCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showStartBattleDialog() async {
+    try {
+      final lives = await ref.read(zovaApiProvider).getLives();
+      final otherLives = lives.where((l) => l['id'] != _liveId).toList();
+
+      if (!mounted) return;
+      showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF161626),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Défier un Créateur en PK Battle ⚔️', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                    IconButton(icon: const Icon(Icons.close, color: Colors.white54), onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text('Partage des cadeaux 50/50 avec la plateforme. Le créateur avec le plus de points remporte le duel !', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                const SizedBox(height: 16),
+                if (otherLives.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: Text('Aucun autre live en cours pour le moment.', style: TextStyle(color: Colors.white54))),
+                  )
+                else
+                  ...otherLives.map((ol) => ListTile(
+                    leading: const CircleAvatar(backgroundColor: Color(0xFFFF2D55), child: Icon(Icons.sports_kabaddi, color: Colors.white)),
+                    title: Text('@${ol['creator'] ?? 'streamer'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    subtitle: Text(ol['title'] ?? 'En direct', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                    trailing: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF2D55)),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        if (_liveId == null) return;
+                        try {
+                          await ref.read(zovaApiProvider).startLiveBattle(
+                            hostStreamId: _liveId!,
+                            challengerStreamId: ol['id'] as String,
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('PK Battle Lancé pour 5 minutes ! 🔥'), backgroundColor: Color(0xFFFF2D55)),
+                          );
+                        } catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Erreur: $e'), backgroundColor: Colors.redAccent),
+                          );
+                        }
+                      },
+                      child: const Text('Défier'),
+                    ),
+                  )),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (_) {}
+  }
 
   String get _dur { final m = _secs ~/ 60; final s = _secs % 60; return '${m.toString().padLeft(2,'0')}:${s.toString().padLeft(2,'0')}'; }
 
@@ -445,6 +533,15 @@ class _BroadcastScreenState extends ConsumerState<_BroadcastScreen> {
             ),
           ]))),
 
+        // PK Battle Bar Overlay
+        if (_activeBattle != null && _activeBattle!['status'] == 'active')
+          Positioned(
+            top: 75,
+            left: 16,
+            right: 16,
+            child: _PKBattleBar(battle: _activeBattle!),
+          ),
+
         // Chat
         Positioned(bottom: 80, left: 16, right: 70,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,6 +558,11 @@ class _BroadcastScreenState extends ConsumerState<_BroadcastScreen> {
 
         // Actions
         Positioned(right: 12, bottom: 90, child: Column(children: [
+          _Btn(
+            icon: Icons.sports_kabaddi_rounded,
+            color: const Color(0xFFFF2D55),
+            onTap: _showStartBattleDialog,
+          ),
           _Btn(icon: _muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _muted ? Colors.red : Colors.white,
             onTap: () async { await _engine?.muteLocalAudioStream(!_muted); setState(() => _muted = !_muted); }),
           _Btn(icon: _camOff ? Icons.videocam_off_rounded : Icons.videocam_rounded, color: _camOff ? Colors.red : Colors.white,
@@ -508,6 +610,8 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
   final List<_Msg> _messages = [];
   bool _loading = true;
   String? _error;
+  Timer? _battlePoller;
+  Map<String, dynamic>? _activeBattle;
 
   @override
   void initState() { super.initState(); _join(); }
@@ -531,11 +635,29 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
           channelProfile: ChannelProfileType.channelProfileLiveBroadcasting));
       await ref.read(zovaApiProvider).joinLive(widget.live['id'] as String);
       setState(() => _loading = false);
+      _startBattlePolling();
     } catch (e) { setState(() { _error = e.toString(); _loading = false; }); }
   }
 
+  void _startBattlePolling() {
+    _battlePoller?.cancel();
+    _battlePoller = Timer.periodic(const Duration(seconds: 3), (_) async {
+      try {
+        final liveId = widget.live['id'] as String? ?? '';
+        final battle = await ref.read(zovaApiProvider).getActiveBattle(liveId);
+        if (mounted) setState(() => _activeBattle = battle);
+      } catch (_) {}
+    });
+  }
+
   @override
-  void dispose() { _engine?.leaveChannel(); _engine?.release(); _chatCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _battlePoller?.cancel();
+    _engine?.leaveChannel();
+    _engine?.release();
+    _chatCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +701,15 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
               child: Container(width: 36, height: 36, decoration: BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
                 child: const Icon(Icons.close_rounded, color: Colors.white, size: 20))),
           ]))),
+
+        // PK Battle Bar Overlay
+        if (_activeBattle != null && _activeBattle!['status'] == 'active')
+          Positioned(
+            top: 75,
+            left: 16,
+            right: 16,
+            child: _PKBattleBar(battle: _activeBattle!),
+          ),
 
         // Chat
         Positioned(bottom: 80, left: 16, right: 16,
@@ -1044,6 +1175,119 @@ class _GiftOverlayState extends State<_GiftOverlay> with SingleTickerProviderSta
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ── PK Battle Bar (Dual-colored animated score bar & timer) ──
+class _PKBattleBar extends StatelessWidget {
+  final Map<String, dynamic> battle;
+  const _PKBattleBar({required this.battle});
+
+  @override
+  Widget build(BuildContext context) {
+    final hostPoints = (battle['host_points'] as num?)?.toInt() ?? 0;
+    final challengerPoints = (battle['challenger_points'] as num?)?.toInt() ?? 0;
+    final total = hostPoints + challengerPoints;
+    final hostRatio = total == 0 ? 0.5 : (hostPoints / total).clamp(0.08, 0.92);
+    final timeLeft = (battle['time_left_seconds'] as num?)?.toInt() ?? 0;
+    final mins = timeLeft ~/ 60;
+    final secs = timeLeft % 60;
+    final timeStr = '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white12),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Host score (Blue)
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF007AFF),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text('$hostPoints pts', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                  if (hostPoints >= challengerPoints && total > 0) ...[
+                    const SizedBox(width: 4),
+                    const Text('🔥', style: TextStyle(fontSize: 12)),
+                  ],
+                ],
+              ),
+
+              // Center: PK badge + Timer
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFF2D55), Color(0xFFFF9500)]),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('PK BATTLE', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                    const SizedBox(width: 6),
+                    Text(timeStr, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+
+              // Challenger score (Red)
+              Row(
+                children: [
+                  if (challengerPoints > hostPoints) ...[
+                    const Text('🔥', style: TextStyle(fontSize: 12)),
+                    const SizedBox(width: 4),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF2D55),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text('$challengerPoints pts', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          // Tug of war bar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 6,
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: (hostRatio * 100).toInt(),
+                    child: Container(color: const Color(0xFF007AFF)),
+                  ),
+                  Container(width: 2, color: Colors.white),
+                  Expanded(
+                    flex: ((1.0 - hostRatio) * 100).toInt(),
+                    child: Container(color: const Color(0xFFFF2D55)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

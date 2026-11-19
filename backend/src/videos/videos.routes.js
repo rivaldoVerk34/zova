@@ -4,6 +4,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
 import { upload as uploadMiddleware } from './cloudinary.gateway.js';
 import * as videosController from './videos.controller.js';
+import * as promoteController from './promote.controller.js';
 
 const router = Router();
 
@@ -43,5 +44,22 @@ router.post('/:id/comments', authenticate,
   validate,
   videosController.createComment
 );
+
+// ── ZOVA PROMOTE (Sponsorisation Vidéo & E-Commerce) ─────────
+router.get('/promote/packages', promoteController.getPackages);
+router.get('/promote/my-campaigns', authenticate, promoteController.getMyPromotions);
+router.post(
+  '/promote/launch',
+  authenticate,
+  rateLimiter.payment,
+  [
+    body('videoId').isUUID().withMessage('videoId UUID requis'),
+    body('packageId').optional().isIn(['starter', 'booster', 'viral']),
+    body('customBudget').optional().isFloat({ min: 1000 }),
+  ],
+  validate,
+  promoteController.createPromotion
+);
+router.post('/promote/:promotionId/track-view', promoteController.trackView);
 
 export default router;
