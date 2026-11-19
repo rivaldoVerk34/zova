@@ -45,3 +45,30 @@ export async function findRecentMessages(conversationId, limit = 20) {
   `, [conversationId, limit]);
   return rows.reverse(); // ordre chronologique, du plus ancien au plus récent
 }
+
+/**
+ * Récupère le contexte en direct de l'utilisateur pour alimenter l'IA :
+ * solde réel, dernière commande, statut VIP, promotions actives, statut KYC.
+ */
+export async function getUserLiveContext(userId) {
+  try {
+    const [userRes, walletRes, orderRes, promoRes, kycRes] = await Promise.all([
+      db.query(`SELECT username, is_premium, premium_until, is_verified, coins_balance FROM users WHERE id = $1`, [userId]).catch(() => ({ rows: [] })),
+      db.query(`SELECT balance, currency FROM wallets WHERE user_id = $1`, [userId]).catch(() => ({ rows: [] })),
+      db.query(`SELECT order_number, status, total_amount, currency, tracking_number FROM orders WHERE buyer_id = $1 ORDER BY created_at DESC LIMIT 1`, [userId]).catch(() => ({ rows: [] })),
+      db.query(`SELECT id, target_views, delivered_views, status FROM video_promotions WHERE user_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1`, [userId]).catch(() => ({ rows: [] })),
+      db.query(`SELECT status, category FROM verification_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [userId]).catch(() => ({ rows: [] })),
+    ]);
+
+    return {
+      user: userRes.rows[0] || {},
+      wallet: walletRes.rows[0] || { balance: '0.00', currency: 'XOF' },
+      latestOrder: orderRes.rows[0] || null,
+      activePromotion: promoRes.rows[0] || null,
+      kyc: kycRes.rows[0] || null,
+    };
+  } catch (err) {
+    console.warn('Could not load user live context:', err.message);
+    return null;
+  }
+}

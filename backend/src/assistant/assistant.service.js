@@ -14,14 +14,15 @@ export async function sendMessage(user, message) {
 
   // Historique AVANT d'insérer le message courant, pour ne pas se répéter dans le prompt
   const history = await assistantRepo.findRecentMessages(conversationId, 20);
+  const context = await assistantRepo.getUserLiveContext(user.id);
 
   await assistantRepo.insertMessage(conversationId, user.id, message);
 
-  let reply = await tryRuleBasedReply(user.id, message);
+  let reply = await tryRuleBasedReply(user, message, context);
   let source = 'rules';
 
   if (!reply) {
-    reply = await askGemini(message, user.username, history, assistantRepo.ASSISTANT_ID);
+    reply = await askGemini(message, user.username, history, assistantRepo.ASSISTANT_ID, context);
     source = 'gemini';
   }
 
@@ -34,21 +35,20 @@ export async function sendMessage(user, message) {
 export async function sendMessageStream(user, message, onDelta) {
   const conversationId = await getOrCreateConversationId(user.id);
   const history = await assistantRepo.findRecentMessages(conversationId, 20);
+  const context = await assistantRepo.getUserLiveContext(user.id);
 
   await assistantRepo.insertMessage(conversationId, user.id, message);
 
-  const ruleReply = await tryRuleBasedReply(user.id, message);
+  const ruleReply = await tryRuleBasedReply(user, message, context);
   let reply;
   let source;
 
   if (ruleReply) {
-    // Réponse par règle déjà calculée d'un coup : on l'envoie en un seul morceau,
-    // pas besoin de simuler un effet de streaming sur du texte non généré par l'IA.
     onDelta(ruleReply);
     reply = ruleReply;
     source = 'rules';
   } else {
-    reply = await streamGemini(message, user.username, history, assistantRepo.ASSISTANT_ID, onDelta);
+    reply = await streamGemini(message, user.username, history, assistantRepo.ASSISTANT_ID, context, onDelta);
     source = 'gemini';
   }
 
