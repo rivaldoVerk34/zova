@@ -12,6 +12,7 @@ import { connectRedis } from './config/redis.js';
 import { startScoringWorker } from './videos/videoScoring.worker.js';
 import { startSessionCleanupWorker } from './auth/sessionCleanup.worker.js';
 import { startAuctionClosingWorker } from './auctions/auctionClosing.worker.js';
+import { startEscrowReleaseWorker } from './commerce/escrowRelease.worker.js';
 import { rateLimiter }  from './middleware/rateLimiter.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
@@ -35,7 +36,7 @@ import groupOrdersRoutes  from './group_orders/group_orders.routes.js';
 import productsRoutes     from './routes/products.js';
 import categoriesRoutes from './routes/categories.js';
 import cartRoutes         from './routes/cart.js';
-import ordersRoutes       from './routes/orders.js';
+import adminRoutes        from './admin/admin.routes.js';
 // ==========================================
 // CORS - CONFIGURATION CORRIGÉE
 // ==========================================
@@ -55,10 +56,14 @@ const envOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
   : [];
 
+if (!isDev && envOrigins.length === 0) {
+  console.warn('⚠️ [CORS WARN] ATTENTION : En PRODUCTION, la variable ALLOWED_ORIGINS n\'est pas définie !');
+}
+
 const allowedOrigins = [...new Set([...baseOrigins, ...envOrigins])];
 
-console.log('🔍 [CORS DEBUG] Origines autorisées:', allowedOrigins);
-console.log('🔍 [CORS DEBUG] Mode:', isDev ? 'DEVELOPMENT' : 'PRODUCTION');
+console.log('🔍 [CORS] Mode:', isDev ? 'DEVELOPMENT' : 'PRODUCTION');
+console.log('🔍 [CORS] Origines explicitement autorisées:', allowedOrigins);
 
 const app        = express();
 app.set('trust proxy', 1); // ⚠️ ajuster selon le nombre de proxies réels devant Node (1 = un seul reverse proxy/LB)
@@ -69,7 +74,9 @@ const io         = new SocketIO(httpServer, {
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      if (isDev && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+$/.test(origin)) return callback(null, true);
+      if (isDev && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+$/.test(origin)) {
+        return callback(null, true);
+      }
       callback(new Error(`Socket.IO CORS bloqué: ${origin}`));
     },
     methods: ['GET', 'POST'],
@@ -82,16 +89,16 @@ app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) return callback(null, true);
-    if (isDev || /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+$/.test(origin)) {
-      console.log(`[CORS] Auto-autorisé: ${origin}`);
+    if (isDev && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+$/.test(origin)) {
+      console.log(`[CORS DEV] Auto-autorisé: ${origin}`);
       return callback(null, true);
     }
-    console.error(`[500] CORS bloqué: ${origin}`);
+    console.error(`[CORS BLOQUÉ] Origine non autorisée: ${origin}`);
     callback(new Error('Origin non autorisée par CORS'));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Device-ID', 'X-Device-Type'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Device-ID', 'X-Device-Type', 'X-Client-Platform', 'ngrok-skip-browser-warning'],
 }));
 
 app.options('*', cors());
@@ -105,9 +112,16 @@ app.use(compression());
 app.use('/api/v1/payments/webhook/nowpayments', express.json({
   verify: (req, res, buf) => { req.rawBody = JSON.parse(buf.toString()); }
 }));
+// FedaPay Webhook.constructEvent() a besoin du corps BRUT (string), pas du JSON parsé
+app.use('/api/v1/payments/webhook/fedapay', express.json({
+  verify: (req, res, buf) => { req.rawBodyString = buf.toString(); }
+}));
+import { i18nMiddleware } from './middleware/i18n.js';
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
+app.use(i18nMiddleware);
 
 app.use('/api/', rateLimiter.general);
 app.use('/api/v1/auth/', rateLimiter.auth);
@@ -174,7 +188,7 @@ app.use('/api/v1/messages',      messageRoutes);
 app.use('/api/v1/products',      productsRoutes);
 app.use('/api/v1/categories',    categoriesRoutes);
 app.use('/api/v1/cart',          cartRoutes);
-app.use('/api/v1/orders',        ordersRoutes);
+app.use('/api/v1/admin',          adminRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
@@ -204,6 +218,7 @@ async function bootstrap() {
     services.db = true;
     startSessionCleanupWorker();
     startAuctionClosingWorker();
+    startEscrowReleaseWorker();
   } catch (err) {
     console.error('❌ PostgreSQL:', err.message);
     if (process.env.NODE_ENV === 'production') process.exit(1);

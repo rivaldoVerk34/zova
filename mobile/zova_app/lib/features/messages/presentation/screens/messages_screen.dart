@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import 'chat_screen.dart';
@@ -76,7 +77,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             color: Colors.white, fontFamily: 'Syne', letterSpacing: -1)),
         ),
         Text('${_conversations.length} conversation${_conversations.length != 1 ? 's' : ''}',
-          style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12)),
+          style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 12)),
       ]),
       const Spacer(),
       GestureDetector(
@@ -129,21 +130,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     onRefresh: _load, color: ZovaColors.primary, backgroundColor: ZovaColors.bg2,
     child: ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 100),
-      itemCount: _filtered.length + (_query.isEmpty ? 1 : 0),
+      itemCount: _filtered.length,
       itemBuilder: (_, i) {
-        if (_query.isEmpty && i == 0) {
-          return _AssistantTile(onTap: () async {
-            final result = await ref.read(zovaApiProvider).getAssistantConversationId();
-            final convId = result['conversationId'] as String?;
-            if (convId != null && mounted) {
-              Navigator.push(context, MaterialPageRoute(
-                builder: (_) => AssistantChatScreen(conversationId: convId)));
-            }
-          });
-        }
-        final index = _query.isEmpty ? i - 1 : i;
         return _ConvCard(
-          conv: _filtered[index] as Map<String,dynamic>,
+          conv: _filtered[i] as Map<String,dynamic>,
           onTap: (convId, otherId, username, verified) => Navigator.push(
             context, MaterialPageRoute(builder: (_) => ChatScreen(
               conversationId: convId, otherUserId: otherId,
@@ -299,7 +289,7 @@ class _ConvCard extends StatelessWidget {
           // Content
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('@$username', style: TextStyle(
+              Text('@$username', style: GoogleFonts.dmSans(
                 color: Colors.white, fontSize: 15,
                 fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w600)),
               if (verified) ...[
@@ -307,7 +297,7 @@ class _ConvCard extends StatelessWidget {
                 const Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 13),
               ],
               const Spacer(),
-              Text(time, style: TextStyle(
+              Text(time, style: GoogleFonts.dmSans(
                 color: hasUnread ? ZovaColors.primary : ZovaColors.text3Dark,
                 fontSize: 11, fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400)),
             ]),
@@ -316,7 +306,7 @@ class _ConvCard extends StatelessWidget {
               Expanded(child: Text(
                 lastMsg.isEmpty ? 'Démarrer la conversation...' : lastMsg,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: GoogleFonts.dmSans(
                   color: hasUnread ? Colors.white.withOpacity(0.85) : ZovaColors.text3Dark,
                   fontSize: 13, fontWeight: hasUnread ? FontWeight.w500 : FontWeight.w400,
                   fontStyle: lastMsg.isEmpty ? FontStyle.italic : FontStyle.normal,
@@ -326,7 +316,7 @@ class _ConvCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(10)),
-                  child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
+                  child: Text('$unread', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
               ],
             ]),
           ])),
@@ -336,46 +326,4 @@ class _ConvCard extends StatelessWidget {
   }
 }
 
-class _AssistantTile extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AssistantTile({required this.onTap});
 
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            colors: [ZovaColors.primary.withOpacity(0.16), ZovaColors.secondary.withOpacity(0.08)],
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: ZovaColors.primary.withOpacity(0.25)),
-        ),
-        child: Row(children: [
-          Container(
-            width: 48, height: 48,
-            decoration: const BoxDecoration(gradient: ZovaColors.gradientPrimary, shape: BoxShape.circle),
-            child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Row(children: [
-                Text('Assistant ZOVA', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-                SizedBox(width: 6),
-                Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 14),
-              ]),
-              const SizedBox(height: 2),
-              Text("Toujours là pour t'aider", style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12)),
-            ]),
-          ),
-          Icon(Icons.chevron_right_rounded, color: ZovaColors.text3Dark),
-        ]),
-      ),
-    );
-  }
-}

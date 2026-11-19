@@ -47,3 +47,25 @@ export async function uploadVideoToCloudinary(buffer, userId, videoId) {
     stream.end(buffer);
   });
 }
+
+// resource_type: 'video' est le type Cloudinary correct pour l'audio (pas 'raw') —
+// donne accès aux transformations audio (format, bitrate) et à la diffusion CDN
+// optimisée. Le cache-control long terme est automatique côté CDN Cloudinary à la
+// livraison, aucun paramètre à régler ici.
+export async function uploadAudioToCloudinary(buffer, trackSlug) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        resource_type: 'video',
+        folder: 'zova/music',
+        public_id: trackSlug,
+        transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+      },
+      (error, result) => {
+        if (error) reject(error);
+        else resolve(result);
+      }
+    );
+    stream.end(buffer);
+  });
+}

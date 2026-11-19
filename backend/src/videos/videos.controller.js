@@ -1,5 +1,14 @@
 import * as videosService from './videos.service.js';
+import { rewardWatchCoins } from './watchReward.service.js';
 import { ok, created } from '../core/http/respond.js';
+
+export async function rewardWatch(req, res, next) {
+  try {
+    const { watchPct } = req.body;
+    const result = await rewardWatchCoins(req.user.id, req.params.id, parseFloat(watchPct || 100));
+    res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
 
 export async function upload(req, res, next) {
   try {
@@ -29,7 +38,9 @@ export async function getFeed(req, res, next) {
 
 export async function listTrending(req, res, next) {
   try {
-    ok(res, await videosService.listTrending());
+    const page = parseInt(req.query.page || 1);
+    const limit = Math.min(parseInt(req.query.limit || 20), 20);
+    ok(res, await videosService.listTrending(page, limit));
   } catch (err) { next(err); }
 }
 
@@ -89,5 +100,11 @@ export async function createComment(req, res, next) {
       req.body.content
     );
     ok(res, comment);
+  } catch (err) { next(err); }
+}
+
+export async function listMusicLibrary(req, res, next) {
+  try {
+    ok(res, await videosService.listMusicLibrary());
   } catch (err) { next(err); }
 }

@@ -8,4 +8,6 @@ export const rateLimiter = {
   auth:    make(10,   900_000,     'Trop de tentatives'),
   otp:     make(5,    900_000,     'Trop de demandes OTP'),
   payment: make(10,   60_000,      'Trop de requêtes paiement'),
+  bid:     make(20,   60_000,      'Trop d\'enchères. Patiente un instant.'),
+  upload:  make(5,    600_000,     'Trop d\'uploads vidéo. Réessaie dans quelques minutes.'),
 };

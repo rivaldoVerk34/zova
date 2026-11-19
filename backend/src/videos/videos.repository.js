@@ -17,18 +17,30 @@ export async function createProcessingVideo(userId, videoId, data) {
 }
 
 export async function publishVideo(videoId, userId, data) {
-  const { title, description, visibility, durationMs, hashtags, allowComments, allowDuet } = data;
+  const { title, description, visibility, durationMs, hashtags, allowComments, allowDuet, musicTrackId } = data;
   const { rows } = await db.query(`
     UPDATE videos SET
       title = $1, description = $2, visibility = $3,
       duration_ms = COALESCE($4, duration_ms), hashtags = $5,
       allow_comments = $6, allow_duet = $7, status = 'active',
+      music_track_id = $8,
       published_at = NOW(), updated_at = NOW()
-    WHERE id = $8 AND creator_id = $9
-    RETURNING id, title, visibility, status, published_at, video_url, thumbnail_url
+    WHERE id = $9 AND creator_id = $10
+    RETURNING id, title, visibility, status, published_at, video_url, thumbnail_url, music_track_id
   `, [title, description || null, visibility, durationMs || null, hashtags,
-      allowComments !== false, allowDuet !== false, videoId, userId]);
+      allowComments !== false, allowDuet !== false, musicTrackId || null, videoId, userId]);
   return rows[0] || null;
+}
+
+export async function findActiveMusicTrack(trackId) {
+  const { rows } = await db.query(
+    `SELECT id FROM music_tracks WHERE id = $1 AND is_active = TRUE`, [trackId]
+  );
+  return rows[0] || null;
+}
+
+export async function incrementMusicTrackUsage(trackId) {
+  await db.query(`UPDATE music_tracks SET usage_count = usage_count + 1 WHERE id = $1`, [trackId]);
 }
 
 export async function upsertHashtag(tag) {
@@ -114,16 +126,16 @@ export async function hydrateFeedVideos(ids, excludeCreatorId) {
 
 // ── Trending / Explore / Détail / Vues / Suppression ──
 
-export async function findCachedTrending() {
-  const cached = await redis.get('videos:trending');
+export async function findCachedTrending(page, limit) {
+  const cached = await redis.get(`videos:trending:${page}:${limit}`);
   return cached ? JSON.parse(cached) : null;
 }
 
-export async function cacheTrending(rows) {
-  await redis.setex('videos:trending', 300, JSON.stringify(rows));
+export async function cacheTrending(page, limit, rows) {
+  await redis.setex(`videos:trending:${page}:${limit}`, 300, JSON.stringify(rows));
 }
 
-export async function findTrending() {
+export async function findTrending(limit = 20, offset = 0) {
   const { rows } = await db.query(`
     SELECT
       v.id, v.title, v.thumbnail_url, v.video_url, v.hls_url,
@@ -135,8 +147,8 @@ export async function findTrending() {
     JOIN users u ON u.id = v.creator_id
     WHERE v.status = 'active' AND v.visibility = 'public' AND u.status = 'active'
     ORDER BY (v.likes_count * 2 + v.views_count + v.shares_count * 3) DESC
-    LIMIT 20
-  `);
+    LIMIT $1 OFFSET $2
+  `, [limit, offset]);
   return rows;
 }
 
@@ -259,4 +271,24 @@ export async function insertVideoComment(videoId, userId, content) {
 
 export async function incrementVideoComments(videoId) {
   await db.query(`UPDATE videos SET comments_count = comments_count + 1 WHERE id = $1`, [videoId]);
+}
+
+export async function findCachedMusicLibrary() {
+  const cached = await redis.get('music:library');
+  return cached ? JSON.parse(cached) : null;
+}
+
+export async function cacheMusicLibrary(rows) {
+  await redis.setex('music:library', 600, JSON.stringify(rows));
+}
+
+export async function findMusicLibrary(limit = 50) {
+  const { rows } = await db.query(`
+    SELECT id, title, artist, url, cover_url, duration_ms, category, usage_count
+    FROM music_tracks
+    WHERE is_active = TRUE
+    ORDER BY usage_count DESC, created_at DESC
+    LIMIT $1
+  `, [limit]);
+  return rows;
 }

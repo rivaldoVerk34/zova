@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { redis } from '../config/redis.js';
 import { AppError } from '../core/errors/AppError.js';
 import * as authRepo from './auth.repository.js';
@@ -6,6 +7,12 @@ import { generateTokens, verifyRefreshToken } from './auth.tokens.js';
 import { toAuthUserDTO } from './auth.mapper.js';
 
 const BCRYPT_ROUNDS   = 12;
+
+// Un refresh token est déjà signé et à haute entropie (pas un mot de passe humain) :
+// bcrypt le tronquerait silencieusement à 72 octets. SHA-256 est rapide et non tronqué.
+function hashRefreshToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
 const OTP_TTL_SECONDS = 300;
 
 export { generateTokens };
@@ -57,7 +64,7 @@ export async function login({ identifier, password, deviceInfo }) {
 
   const tokens = generateTokens(user);
 
-  const tokenHash = await bcrypt.hash(tokens.refreshToken, 8);
+  const tokenHash = hashRefreshToken(tokens.refreshToken);
   const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000);
   await authRepo.createSession(user.id, tokenHash, deviceInfo, expiresAt);
   await authRepo.enforceSessionLimit(user.id);
@@ -84,15 +91,13 @@ export async function refreshTokens({ refreshToken }) {
 
   const sessions = await authRepo.findActiveSessions(decoded.id);
 
-  let matched = null;
-  for (const s of sessions) {
-    if (await bcrypt.compare(refreshToken, s.refresh_token)) { matched = s; break; }
-  }
+  const incomingHash = hashRefreshToken(refreshToken);
+  const matched = sessions.find(s => s.refresh_token === incomingHash) || null;
   if (!matched) throw new AppError('Session invalide', 401, 'SESSION_INVALID');
   if (matched.status !== 'active') throw new AppError('Compte inactif', 403, 'INACTIVE');
 
   const tokens  = generateTokens({ id: matched.uid, role: matched.role, username: matched.username });
-  const newHash = await bcrypt.hash(tokens.refreshToken, 8);
+  const newHash = hashRefreshToken(tokens.refreshToken);
   await authRepo.rotateSessionToken(matched.id, newHash);
 
   return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresIn: 900 };

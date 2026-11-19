@@ -54,7 +54,12 @@ export function verifyIpnSignature(rawBody, signatureHeader) {
     .update(sortedBody)
     .digest('hex');
 
-  return expectedSignature === signatureHeader;
+  // Comparaison à temps constant : évite qu'un attaquant déduise la signature
+  // correcte octet par octet en mesurant les micro-différences de temps de réponse
+  const expectedBuf = Buffer.from(expectedSignature, 'hex');
+  const receivedBuf = Buffer.from(signatureHeader, 'hex');
+  if (expectedBuf.length !== receivedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
 }
 
 function sortObjectKeys(obj) {

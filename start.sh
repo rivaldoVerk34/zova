@@ -1,22 +1,46 @@
 #!/bin/bash
-echo "Starting ZOVA..."
+# ============================================================
+# ZOVA — start.sh
+# Lance le backend ZOVA en développement local.
+# Usage: ./start.sh [--migrate]
+# ============================================================
 
-# Tuer les anciens processus
-pkill -f "node src/server.js" 2>/dev/null
+set -e
+
+echo "🚀 Démarrage de ZOVA..."
+
+# Arrêter les anciens processus backend
+pkill -f "node src/server.js" 2>/dev/null || true
 sleep 1
 
-# Lancer le backend
+# Optionnel : lancer les migrations SQL au démarrage
+if [[ "$1" == "--migrate" ]]; then
+  echo "🗃️  Application des migrations..."
+  cd ~/zova/database
+  for f in migrations/*.sql; do
+    echo "   → $f"
+    psql "$DATABASE_URL" -f "$f" 2>/dev/null || true
+  done
+  cd ~/zova
+fi
+
+# Lancer le backend sur le port 3001
 cd ~/zova/backend
 node src/server.js &
 BACKEND_PID=$!
-echo "✅ Backend lancé (PID: $BACKEND_PID)"
+echo "✅ Backend lancé (PID: $BACKEND_PID) — port 3001"
 sleep 2
 
-# Vérifier
-curl -s http://localhost:3000/health | python3 -m json.tool
+# Vérification santé
+echo "🔍 Vérification health check..."
+curl -sf http://localhost:3001/health | python3 -m json.tool 2>/dev/null || echo "⚠️  Health check échoué — vérifie les logs du backend"
 
 echo ""
 echo "📱 Lance Flutter dans un autre terminal :"
-echo "   cd ~/zova/mobile/zova_app && flutter run -d chrome"
+echo "   cd ~/zova/mobile/zova_app"
+echo "   flutter run --dart-define=API_URL=http://localhost:3001"
 echo ""
-echo "Pour arrêter : kill $BACKEND_PID"
+echo "🌐 Lance le frontend web dans un autre terminal :"
+echo "   cd ~/zova/frontend && npm run dev"
+echo ""
+echo "Pour arrêter le backend : kill $BACKEND_PID"

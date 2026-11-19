@@ -70,15 +70,14 @@ export async function approvePaymentAndOrder(payment, order, webhookData, gatewa
       [order.id, `Paiement confirmé via ${gatewayLabel}`]
     );
 
+    // ESCROW : les fonds sont retenus, PAS crédités au vendeur ici. La libération
+    // se fait uniquement quand l'acheteur confirme la réception (voir releaseEscrow),
+    // ou plus tard via auto-release après délai / résolution de litige.
     const sellerAmount = (parseFloat(order.total_amount) * 0.70).toFixed(2);
     await trx.query(`
-      INSERT INTO creator_wallets (user_id, pending_balance, total_earned)
-      VALUES ($1, $2, $2)
-      ON CONFLICT (user_id) DO UPDATE SET
-        pending_balance = creator_wallets.pending_balance + $2,
-        total_earned    = creator_wallets.total_earned + $2,
-        updated_at      = NOW()
-    `, [order.seller_id, sellerAmount]);
+      INSERT INTO escrow_holds (order_id, seller_id, buyer_id, amount, status)
+      VALUES ($1, $2, $3, $4, 'held')
+    `, [order.id, order.seller_id, order.buyer_id, sellerAmount]);
 
     await trx.query(`
       INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
@@ -96,5 +95,57 @@ export async function declinePayment(paymentId, webhookData) {
   await db.query(
     `UPDATE payments SET status = 'declined', webhook_data = $1 WHERE id = $2`,
     [JSON.stringify(webhookData), paymentId]
+  );
+}
+
+export async function findCoinTransactionByReference(reference) {
+  const { rows } = await db.query(
+    `SELECT * FROM transactions WHERE reference_number = $1 AND type = 'coin_purchase'`,
+    [reference]
+  );
+  return rows[0] || null;
+}
+
+export async function approveCoinPurchase(coinTxn, webhookData, gatewayLabel) {
+  return db.transaction(async (trx) => {
+    const { rows: updated } = await trx.query(
+      `UPDATE transactions 
+       SET status = 'completed', gateway_response = $1, processed_at = NOW()
+       WHERE id = $2 AND status = 'pending'
+       RETURNING *`,
+      [JSON.stringify(webhookData), coinTxn.id]
+    );
+
+    if (updated.length === 0) return { alreadyProcessed: true };
+
+    const metadata = typeof coinTxn.gateway_response === 'string'
+      ? JSON.parse(coinTxn.gateway_response)
+      : (coinTxn.gateway_response || {});
+    const totalCoins = parseInt(metadata.totalCoins || 0, 10);
+
+    if (totalCoins > 0) {
+      await trx.query(
+        `INSERT INTO coin_balances (user_id, balance, total_purchased, total_spent, updated_at)
+         VALUES ($1, $2, $2, 0, NOW())
+         ON CONFLICT (user_id) DO UPDATE
+         SET balance = coin_balances.balance + EXCLUDED.balance,
+             total_purchased = coin_balances.total_purchased + EXCLUDED.total_purchased,
+             updated_at = NOW()`,
+        [coinTxn.user_id, totalCoins]
+      );
+
+      await trx.query(
+        `INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
+         VALUES ($1, $1, 'payment', $2, 'transaction', '🎉 ZOVA Coins crédités !', $3)`,
+        [coinTxn.user_id, coinTxn.id, `Vos ${totalCoins} ZOVA Coins ont été crédités sur votre compte avec succès (${gatewayLabel}).`]
+      );
+    }
+  });
+}
+
+export async function declineCoinPurchase(txnId, webhookData) {
+  await db.query(
+    `UPDATE transactions SET status = 'failed', gateway_response = $1, processed_at = NOW() WHERE id = $2`,
+    [JSON.stringify(webhookData), txnId]
   );
 }

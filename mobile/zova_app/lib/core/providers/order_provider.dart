@@ -44,6 +44,16 @@ class OrdersNotifier extends AsyncNotifier<List<Order>> {
     await _api.cancelOrder(orderId);
     await refresh();
   }
+
+  Future<void> confirmReceipt(String orderId) async {
+    await _api.confirmReceipt(orderId);
+    await refresh();
+  }
+
+  Future<void> fileDispute(String orderId, String reason) async {
+    await _api.fileDispute(orderId, reason);
+    await refresh();
+  }
 }
 
 final orderDetailProvider = FutureProvider.family<Order, String>((ref, orderId) async {

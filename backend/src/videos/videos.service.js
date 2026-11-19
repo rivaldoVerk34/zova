@@ -35,12 +35,23 @@ export async function publishVideo(videoId, userId, data) {
     .map(t => t.toLowerCase().replace(/[^a-z0-9_]/g, '').substring(0, 50))
     .filter(Boolean);
 
+  // Si une piste musicale est fournie, on vérifie qu'elle existe et est active
+  // AVANT d'écrire — évite une vidéo publiée avec une référence morte/désactivée.
+  if (data.musicTrackId) {
+    const track = await videosRepo.findActiveMusicTrack(data.musicTrackId);
+    if (!track) throw new NotFoundError('Piste musicale introuvable ou inactive');
+  }
+
   const video = await videosRepo.publishVideo(videoId, userId, { ...data, hashtags: tags });
   if (!video) throw new NotFoundError('Vidéo introuvable');
 
   for (const tag of tags) {
     const hashtag = await videosRepo.upsertHashtag(tag);
     if (hashtag) await videosRepo.linkVideoHashtag(videoId, hashtag.id);
+  }
+
+  if (data.musicTrackId) {
+    await videosRepo.incrementMusicTrackUsage(data.musicTrackId);
   }
 
   await videosRepo.incrementCreatorVideoCount(userId);
@@ -88,12 +99,15 @@ export async function getFeed(userId, page, limit = FEED_PAGE_SIZE) {
   return { data: boosted, cached: false, page, limit };
 }
 
-export async function listTrending() {
-  const cached = await videosRepo.findCachedTrending();
+export async function listTrending(page = 1, limit = 20) {
+  const safeLimit = Math.min(limit, 20);
+  const offset = (page - 1) * safeLimit;
+
+  const cached = await videosRepo.findCachedTrending(page, safeLimit);
   if (cached) return cached.map(toVideoCardDTO);
 
-  const rows = await videosRepo.findTrending();
-  await videosRepo.cacheTrending(rows);
+  const rows = await videosRepo.findTrending(safeLimit, offset);
+  await videosRepo.cacheTrending(page, safeLimit, rows);
   return rows.map(toVideoCardDTO);
 }
 
@@ -162,4 +176,13 @@ export async function createComment(videoId, user, content) {
   const comment = await videosRepo.insertVideoComment(videoId, user.id, content);
   await videosRepo.incrementVideoComments(videoId);
   return { ...comment, username: user.username };
+}
+
+export async function listMusicLibrary() {
+  const cached = await videosRepo.findCachedMusicLibrary();
+  if (cached) return cached;
+
+  const rows = await videosRepo.findMusicLibrary();
+  await videosRepo.cacheMusicLibrary(rows);
+  return rows;
 }

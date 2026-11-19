@@ -71,6 +71,9 @@ export async function listTransactions(userId, query) {
 }
 
 export async function requestWithdrawal(userId, { amount, paymentMethodId }) {
+  // Filtre UX rapide seulement — évite d'ouvrir une transaction pour un cas évident.
+  // La vraie protection contre deux retraits simultanés est le verrou de ligne +
+  // revérification DANS processWithdrawal (repository), pas ce check-ci.
   const wallet = await methodsRepo.findRawWallet(userId);
   if (!wallet || parseFloat(wallet.available_balance) < parseFloat(amount)) {
     throw new ValidationError('Solde insuffisant');
@@ -94,4 +97,63 @@ export async function listCoinPackages() {
 
 export async function getCoinBalance(userId) {
   return methodsRepo.findCoinBalance(userId);
+}
+
+export async function buyCoins(userId, { packageId, provider = 'fedapay', payCurrency }) {
+  if (!packageId) throw new ValidationError('packageId est requis');
+  const pkg = await methodsRepo.findCoinPackageById(packageId);
+  if (!pkg) throw new NotFoundError('Pack de pièces introuvable');
+
+  const user = await methodsRepo.findUserContact(userId);
+  const totalCoins = (pkg.coins_amount || 0) + (pkg.bonus_coins || 0);
+
+  let checkoutUrl = null;
+  let reference = null;
+  let cryptoDetails = null;
+
+  if (provider === 'fedapay') {
+    const { createFedapayCoinCheckout } = await import('./gateways/fedapay.gateway.js');
+    ({ checkoutUrl, reference } = await createFedapayCoinCheckout({ pkg, user }));
+  } else if (provider === 'crypto') {
+    if (!payCurrency) throw new ValidationError('payCurrency requis pour un paiement crypto (ex: usdttrc20, btc)');
+    const { createCryptoCheckout } = await import('./gateways/nowpayments.gateway.js');
+    const result = await createCryptoCheckout({
+      order: {
+        id: `COIN-${userId.substring(0, 8)}-${Date.now()}`,
+        total_amount: pkg.price_usd,
+      },
+      payCurrency,
+    });
+    reference = result.reference;
+    cryptoDetails = {
+      payAddress: result.payAddress,
+      payAmount: result.payAmount,
+      payCurrency: result.payCurrency,
+    };
+  } else {
+    throw new ValidationError('Provider non supporté pour les pièces (choisir fedapay ou crypto)');
+  }
+
+  const finalAmount = provider === 'crypto' ? pkg.price_usd : (pkg.price_xof || Math.round(pkg.price_usd * 655));
+  const finalCurrency = provider === 'crypto' ? 'USD' : 'XOF';
+
+  await methodsRepo.insertCoinTransaction({
+    userId,
+    reference,
+    amount: finalAmount,
+    currencyCode: finalCurrency,
+    gatewayName: provider,
+    metadata: { packageId, totalCoins, userId },
+  });
+
+  return {
+    reference,
+    checkout_url: checkoutUrl,
+    provider,
+    coins_amount: totalCoins,
+    amount: finalAmount,
+    currency: finalCurrency,
+    crypto: cryptoDetails,
+    message: 'Session de paiement pour vos ZOVA Coins initiée avec succès !',
+  };
 }

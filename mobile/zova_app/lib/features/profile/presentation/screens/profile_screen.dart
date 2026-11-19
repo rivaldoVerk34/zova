@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/api/zova_api.dart';
@@ -41,8 +42,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       ]);
       final profileData = results[0] as Map<String,dynamic>?;
       var videos = (results[1] as List?) ?? [];
-      // Si pas de vidéos du backend, on affiche des démos réalistes
-      if (videos.isEmpty) videos = ZovaApi.defaultMockVideos;
       if (mounted) setState(() {
         _profile = (profileData?.isEmpty ?? true) ? _buildFallbackProfile(user) : profileData;
         _videos  = videos;
@@ -52,7 +51,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       final user = ref.read(authStateProvider);
       if (mounted) setState(() {
         _profile = _buildFallbackProfile(user);
-        _videos  = ZovaApi.defaultMockVideos;
+        _videos  = [];
         _loading = false;
       });
     }
@@ -179,6 +178,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               IconButton(
                 icon: const Icon(Icons.settings_outlined, color: Colors.white),
                 onPressed: () => context.push('/settings'),
+                tooltip: 'Paramètres',
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -246,7 +246,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                         const Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 18),
                       ],
                     ]),
-                    Text('@$username', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 13)),
+                    Text('@$username', style: GoogleFonts.dmSans(color: ZovaColors.text2Dark, fontSize: 13)),
                   ]),
                 ])),
               ]),
@@ -295,11 +295,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             ]),
           ),
 
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
+
+          // ── Services ZOVA ──
+          _buildServicesBar(context),
+
+          const SizedBox(height: 8),
 
           // Creator badge
           if (isCreator) Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Row(children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -358,12 +363,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               padding: const EdgeInsets.all(20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (bio.isNotEmpty) ...[
-                  const Text('Bio', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text('Bio', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Text(bio, style: TextStyle(color: ZovaColors.text2Dark, fontSize: 14, height: 1.6)),
+                  Text(bio, style: GoogleFonts.dmSans(color: ZovaColors.text2Dark, fontSize: 14, height: 1.6)),
                   const SizedBox(height: 20),
                 ],
-                const Text('Informations', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                Text('Informations', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
                 if (_profile?['website_url'] != null)
                   _InfoRow(icon: Icons.link_rounded, value: _profile!['website_url'] as String),
@@ -396,6 +401,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             _EmptyTab(icon: '🛍️', label: 'Aucun produit', sub: 'Commence à vendre sur ZOVA !'),
           ])),
         ]),
+      ),
+    );
+  }
+
+  Widget _buildServicesBar(BuildContext context) {
+    // Couleurs de marque ZOVA plutôt que des teintes Material génériques.
+    final services = [
+      {'icon': Icons.account_balance_wallet_rounded, 'label': 'Wallet', 'route': '/wallet', 'color': ZovaColors.accent},
+      {'icon': Icons.public_rounded, 'label': 'Impact', 'route': '/impact', 'color': ZovaColors.secondary},
+    ];
+
+    return SizedBox(
+      height: 64,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        itemCount: services.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final s = services[i];
+          final color = s['color'] as Color;
+          return GestureDetector(
+            onTap: () => context.push(s['route'] as String),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: color.withOpacity(0.3)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(s['icon'] as IconData, color: color, size: 18),
+                const SizedBox(width: 6),
+                Text(s['label'] as String, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          );
+        },
       ),
     );
   }
@@ -450,32 +493,35 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       return;
     }
     setState(() { _saving = true; _error = null; });
-    // Offline-first : mise à jour locale immédiate
-    widget.onSaved({'display_name': name, 'bio': bio, 'website_url': website});
     try {
+      // On sauvegarde d'abord côté serveur — on ne met à jour l'affichage et on
+      // n'annonce un succès que si la sauvegarde a réellement abouti, jamais avant.
       await ref.read(zovaApiProvider).updateProfile({
         'displayName': name, 'bio': bio,
         'websiteUrl' : website.isNotEmpty ? website : null,
       });
+      widget.onSaved({'display_name': name, 'bio': bio, 'website_url': website});
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Row(children: [
+            Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+            SizedBox(width: 10),
+            Text('Profil mis à jour !', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          ]),
+          backgroundColor: ZovaColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 3),
+        ));
+      }
     } catch (_) {
-      // Backend hors ligne — la mise à jour locale est déjà appliquée
+      // La sauvegarde a réellement échoué : on le dit clairement, on ne ferme pas
+      // l'écran, et on ne prétend jamais que le profil a été mis à jour.
+      if (mounted) setState(() => _error = 'Impossible de sauvegarder. Vérifie ta connexion et réessaie.');
     } finally {
       if (mounted) setState(() => _saving = false);
-    }
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Row(children: [
-          Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-          SizedBox(width: 10),
-          Text('Profil mis à jour !', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-        ]),
-        backgroundColor: ZovaColors.success,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 3),
-      ));
     }
   }
 

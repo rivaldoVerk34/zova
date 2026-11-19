@@ -42,21 +42,6 @@ export async function findActiveById(id) {
   return rows[0] || null;
 }
 
-export async function insertBid(auctionId, bidderId, bidderUsername, amount) {
-  await db.query(
-    `INSERT INTO standalone_auction_bids (auction_id, bidder_id, bidder_username, amount) VALUES ($1,$2,$3,$4)`,
-    [auctionId, bidderId, bidderUsername, amount]
-  );
-}
-
-export async function applyNewHighBid(auctionId, amount, winnerId, winnerUsername) {
-  const { rows } = await db.query(`
-    UPDATE auctions SET current_price=$1, winner_id=$2, winner_username=$3, bid_count=bid_count+1
-    WHERE id=$4 RETURNING *
-  `, [amount, winnerId, winnerUsername, auctionId]);
-  return rows[0];
-}
-
 export async function findOwnedProduct(productId, sellerId) {
   const { rows } = await db.query(
     'SELECT id, title FROM products WHERE id=$1 AND seller_id=$2',
@@ -114,13 +99,37 @@ export async function placeBidTransactional(auctionId, bidderId, bidderUsername,
       [auctionId, bidderId, bidderUsername, numericAmount]
     );
 
+    // Anti-sniping ("soft close") : si l'enchère se termine dans moins de 2 minutes,
+    // on prolonge pour laisser une vraie chance de réagir — pratique standard du secteur
+    // (Christie's : 3 min, eBay teste actuellement 2 min). Calculé de façon atomique dans
+    // la même requête verrouillée, pas de round-trip supplémentaire.
     const updated = await trx.query(`
-      UPDATE auctions SET current_price=$1, winner_id=$2, winner_username=$3, bid_count=bid_count+1
-      WHERE id=$4 RETURNING *
+      UPDATE auctions SET
+        current_price = $1,
+        winner_id = $2,
+        winner_username = $3,
+        bid_count = bid_count + 1,
+        ends_at = CASE
+          WHEN ends_at - NOW() < INTERVAL '2 minutes' THEN NOW() + INTERVAL '2 minutes'
+          ELSE ends_at
+        END
+      WHERE id = $4
+      RETURNING *
     `, [numericAmount, bidderId, bidderUsername, auctionId]);
 
-    return updated.rows[0];
+    return {
+      auction: updated.rows[0],
+      previousWinnerId: auction.winner_id,
+      extended: updated.rows[0].ends_at.getTime() > new Date(auction.ends_at).getTime(),
+    };
   });
+}
+
+export async function notifyOutbid(recipientId, actorUsername, auctionId, newAmount) {
+  await db.query(`
+    INSERT INTO notifications (recipient_id, type, entity_id, entity_type, title, body)
+    VALUES ($1, 'auction_outbid', $2, 'auction', 'Vous avez été surenchéri', $3)
+  `, [recipientId, auctionId, `${actorUsername} a proposé $${newAmount}. Enchérissez à nouveau pour rester en tête !`]);
 }
 
 export async function findEndableAuctions() {

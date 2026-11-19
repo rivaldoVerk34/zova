@@ -50,6 +50,12 @@ export async function endStream(id, userId) {
   return result;
 }
 
+// Vérifie qu'un rôle 'publisher' Agora demandé sur ce canal (stream_key) appartient
+// bien à l'utilisateur — appelé avant toute délivrance de token de diffusion.
+export async function verifyStreamOwnership(streamKey, userId) {
+  return liveRepo.findLiveByStreamKeyOwnedByUser(streamKey, userId);
+}
+
 export async function sendChatMessage(streamId, user, message) {
   const stream = await liveRepo.findLiveStreamForChat(streamId);
   if (!stream) throw new NotFoundError('Live introuvable ou terminé');

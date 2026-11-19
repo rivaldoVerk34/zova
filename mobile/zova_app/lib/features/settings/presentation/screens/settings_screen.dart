@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/api/zova_api.dart';
+import '../../../profile/presentation/screens/verification_request_screen.dart';
+import '../../../messages/presentation/screens/assistant_chat_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -21,80 +25,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFF08080F),
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            backgroundColor: const Color(0xFF08080F),
-            pinned: true,
-            elevation: 0,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-              onPressed: () => Navigator.pop(context),
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          // Background animé / espace profond avec lumières
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  colors: [Color(0xFF0F1B2A), Colors.black],
+                  center: Alignment(-0.8, -0.6),
+                  radius: 1.5,
+                ),
+              ),
             ),
-            title: const Text('Paramètres', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
-            centerTitle: true,
           ),
+          CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                backgroundColor: Colors.transparent,
+                pinned: true,
+                elevation: 0,
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
+                  tooltip: 'Retour',
+                ),
+                title: const Text('Paramètres', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+                centerTitle: true,
+              ),
 
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-            sliver: SliverList(delegate: SliverChildListDelegate([
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                sliver: SliverList(delegate: SliverChildListDelegate([
 
-              // ── Profil ──
-              _buildUserCard(user),
-              const SizedBox(height: 24),
+                  // ── Profil (3D Parallax) ──
+                  _buildUserCard(user),
+                  const SizedBox(height: 24),
 
-              // ── Compte ──
-              _buildSection('Compte', [
-                _buildNavTile(Icons.person_outline_rounded,    'Modifier le profil',    ZovaColors.primary,    () => context.push('/profile')),
-                _buildNavTile(Icons.lock_outline_rounded,      'Mot de passe',          ZovaColors.secondary,  () => _showChangePassword()),
-                _buildNavTile(Icons.security_outlined,         'Double authentification', const Color(0xFF00E5A0), () => _show2FA()),
-                _buildNavTile(Icons.devices_outlined,          'Appareils connectés',   const Color(0xFF29B6F6), () {}),
-              ]),
-              const SizedBox(height: 16),
+                  // ── Compte ──
+                  _buildSection('Compte', [
+                    _buildNavTile(Icons.person_outline_rounded,    'Modifier le profil',    ZovaColors.primary,    () => context.push('/profile')),
+                    _buildNavTile(Icons.verified_outlined,         'Demander la certification', const Color(0xFF00E5FF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationRequestScreen()))),
+                    _buildNavTile(Icons.lock_outline_rounded,      'Mot de passe',          ZovaColors.secondary,  () => _showChangePassword()),
+                    _buildNavTile(Icons.security_outlined,         'Double authentification', const Color(0xFF00E5A0), () => _show2FA()),
+                    _buildNavTile(Icons.devices_outlined,          'Appareils connectés',   const Color(0xFF29B6F6), () {}),
+                  ]),
+                  const SizedBox(height: 16),
 
-              // ── Confidentialité ──
-              _buildSection('Confidentialité', [
-                _buildSwitchTile(Icons.lock_rounded, 'Compte privé', ZovaColors.primary, _privateAccount,
-                    (v) => setState(() => _privateAccount = v)),
-                _buildSwitchTile(Icons.visibility_rounded, 'Statut en ligne visible', ZovaColors.accent, _showActivity,
-                    (v) => setState(() => _showActivity = v)),
-                _buildNavTile(Icons.block_rounded, 'Comptes bloqués', ZovaColors.error, () {}),
-                _buildNavTile(Icons.download_outlined, 'Télécharger mes données', const Color(0xFFFFB300), () {}),
-              ]),
-              const SizedBox(height: 16),
+                  // ── Confidentialité ──
+                  _buildSection('Confidentialité', [
+                    _buildSwitchTile(Icons.lock_rounded, 'Compte privé', ZovaColors.primary, _privateAccount,
+                        (v) => setState(() => _privateAccount = v)),
+                    _buildSwitchTile(Icons.visibility_rounded, 'Statut en ligne visible', ZovaColors.accent, _showActivity,
+                        (v) => setState(() => _showActivity = v)),
+                    _buildNavTile(Icons.block_rounded, 'Comptes bloqués', ZovaColors.error, () {}),
+                    _buildNavTile(Icons.download_outlined, 'Télécharger mes données', const Color(0xFFFFB300), () {}),
+                  ]),
+                  const SizedBox(height: 16),
 
-              // ── Apparence & Langue ──
-              _buildSection('Apparence', [
-                _buildSwitchTile(Icons.dark_mode_rounded, 'Mode sombre', ZovaColors.primary, _darkMode,
-                    (v) => setState(() => _darkMode = v)),
-                _buildNavTile(Icons.language_rounded, 'Langue : $_language', const Color(0xFF00BCD4),
-                    () => _showLanguagePicker()),
-              ]),
-              const SizedBox(height: 16),
+                  // ── Apparence & Langue ──
+                  _buildSection('Apparence', [
+                    _buildSwitchTile(Icons.dark_mode_rounded, 'Mode sombre', ZovaColors.primary, _darkMode,
+                        (v) => setState(() => _darkMode = v)),
+                    _buildNavTile(Icons.language_rounded, 'Langue : $_language', const Color(0xFF00BCD4),
+                        () => _showLanguagePicker()),
+                  ]),
+                  const SizedBox(height: 16),
 
-              // ── Notifications (résumé) ──
-              _buildNavSection(Icons.notifications_outlined, 'Notifications', 'Gérer les alertes', ZovaColors.gold, () {}),
-              const SizedBox(height: 16),
+                  // ── Notifications (résumé) ──
+                  _buildNavSection(Icons.notifications_outlined, 'Notifications', 'Gérer les alertes', ZovaColors.gold, () {}),
+                  const SizedBox(height: 16),
 
-              // ── Support ──
-              _buildSection('Support', [
-                _buildNavTile(Icons.help_outline_rounded,   'Centre d\'aide',          const Color(0xFF29B6F6), () {}),
-                _buildNavTile(Icons.bug_report_outlined,    'Signaler un problème',    ZovaColors.error,       () {}),
-                _buildNavTile(Icons.star_outline_rounded,   'Évaluer ZOVA',            ZovaColors.gold,        () {}),
-                _buildNavTile(Icons.info_outline_rounded,   'À propos',                ZovaColors.text2Dark,   () => _showAbout()),
-              ]),
-              const SizedBox(height: 24),
+                  // ── Support ──
+                  _buildSection('Support & Assistance', [
+                    _buildNavTile(Icons.auto_awesome_rounded,   'Assistant IA ZOVA',        ZovaColors.primary,     () async {
+                      final result = await ref.read(zovaApiProvider).getAssistantConversationId();
+                      final convId = result['conversationId'] as String?;
+                      if (convId != null && mounted) {
+                        Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => AssistantChatScreen(conversationId: convId)));
+                      }
+                    }),
+                    _buildNavTile(Icons.help_outline_rounded,   'Centre d\'aide',          const Color(0xFF29B6F6), () {}),
+                    _buildNavTile(Icons.bug_report_outlined,    'Signaler un problème',    ZovaColors.error,       () {}),
+                    _buildNavTile(Icons.star_outline_rounded,   'Évaluer ZOVA',            ZovaColors.gold,        () {}),
+                    _buildNavTile(Icons.info_outline_rounded,   'À propos',                ZovaColors.text2Dark,   () => _showAbout()),
+                  ]),
+                  const SizedBox(height: 24),
 
-              // ── Déconnexion ──
-              _buildLogoutButton(),
-              const SizedBox(height: 12),
-              _buildDangerButton(),
-              const SizedBox(height: 30),
+                  // ── Déconnexion ──
+                  _buildLogoutButton(),
+                  const SizedBox(height: 12),
+                  _buildDangerButton(),
+                  const SizedBox(height: 30),
 
-              Center(child: Text('ZOVA v2.0 • Fait en Afrique 🌍',
-                style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11))),
-            ])),
+                  Center(child: Text('ZOVA v2.0 • Fait en Afrique 🌍',
+                    style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11))),
+                ])),
+              ),
+            ],
           ),
         ],
       ),
@@ -104,58 +134,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   // ── Widgets ──────────────────────────────────────────────────
 
   Widget _buildUserCard(AuthUser? user) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F1520),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF1E2A3A)),
-      ),
-      child: Row(children: [
-        Container(
-          width: 54, height: 54,
-          decoration: const BoxDecoration(gradient: ZovaColors.gradientPrimary, shape: BoxShape.circle),
-          child: Center(child: Text(
-            (user?.username.isNotEmpty == true) ? user!.username[0].toUpperCase() : 'Z',
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
-          )),
+    return _ParallaxCard(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withOpacity(0.1)),
+          boxShadow: [
+            BoxShadow(color: ZovaColors.primary.withOpacity(0.2), blurRadius: 40, spreadRadius: -10),
+          ],
         ),
-        const SizedBox(width: 14),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(user?.username ?? 'Utilisateur', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-          Text(user?.email ?? '', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12)),
-          const SizedBox(height: 4),
+        child: Row(children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            width: 60, height: 60,
             decoration: BoxDecoration(
-              color: ZovaColors.primary.withOpacity(0.15), borderRadius: BorderRadius.circular(6),
+              gradient: ZovaColors.gradientPrimary,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.5), blurRadius: 20)],
             ),
-            child: Text(user?.role ?? 'user', style: const TextStyle(color: ZovaColors.primary, fontSize: 10, fontWeight: FontWeight.w700)),
+            child: Center(child: Text(
+              (user?.username.isNotEmpty == true) ? user!.username[0].toUpperCase() : 'Z',
+              style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800),
+            )),
           ),
-        ])),
-        const Icon(Icons.chevron_right_rounded, color: Color(0xFF3A3A5A)),
-      ]),
+          const SizedBox(width: 16),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(user?.username ?? 'Utilisateur', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+            const SizedBox(height: 2),
+            Text(user?.email ?? '', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 12)),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF00B4D8)]),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(user?.role.toUpperCase() ?? 'USER', style: const TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+            ),
+          ])),
+          const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 28),
+        ]),
+      ),
     );
   }
 
   Widget _buildSection(String title, List<Widget> items) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 10),
-        child: Text(title.toUpperCase(), style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+        padding: const EdgeInsets.only(left: 4, bottom: 12),
+        child: Text(title.toUpperCase(), style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
       ),
       Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF0F1520),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF1A2234)),
+          color: Colors.white.withOpacity(0.03),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withOpacity(0.05)),
         ),
-        child: Column(children: List.generate(items.length, (i) {
-          return Column(children: [
-            items[i],
-            if (i < items.length - 1) Divider(height: 1, color: Colors.white.withOpacity(0.05), indent: 52),
-          ]);
-        })),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Column(children: List.generate(items.length, (i) {
+            return Column(children: [
+              items[i],
+              if (i < items.length - 1) Divider(height: 1, color: Colors.white.withOpacity(0.05), indent: 56),
+            ]);
+          })),
+        ),
       ),
     ]);
   }
@@ -176,8 +220,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Icon(icon, color: color, size: 18)),
           const SizedBox(width: 14),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-            Text(sub, style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12)),
+            Text(title, style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+            Text(sub, style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 12)),
           ]),
           const Spacer(),
           const Icon(Icons.chevron_right_rounded, color: Color(0xFF3A3A5A), size: 18),
@@ -197,7 +241,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(9)),
             child: Icon(icon, color: color, size: 17)),
           const SizedBox(width: 14),
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
+          Expanded(child: Text(label, style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14))),
           const Icon(Icons.chevron_right_rounded, color: Color(0xFF3A3A5A), size: 16),
         ]),
       ),
@@ -208,20 +252,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(children: [
-        Container(width: 34, height: 34,
-          decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(9)),
-          child: Icon(icon, color: color, size: 17)),
+        Container(width: 36, height: 36,
+          decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+          child: Icon(icon, color: color, size: 18)),
         const SizedBox(width: 14),
-        Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
-        Transform.scale(
-          scale: 0.85,
-          child: Switch(
-            value: value,
-            onChanged: onChanged,
-            activeColor: ZovaColors.primary,
-            activeTrackColor: ZovaColors.primary.withOpacity(0.3),
-            inactiveThumbColor: Colors.grey,
-            inactiveTrackColor: const Color(0xFF2A2A3A),
+        Expanded(child: Text(label, style: GoogleFonts.dmSans(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500))),
+        GestureDetector(
+          onTap: () => onChanged(!value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: 48, height: 26,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              color: value ? color.withOpacity(0.2) : Colors.white.withOpacity(0.05),
+              border: Border.all(color: value ? color.withOpacity(0.5) : Colors.white12),
+              boxShadow: value ? [BoxShadow(color: color.withOpacity(0.4), blurRadius: 8)] : [],
+            ),
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(2.0),
+                child: Container(
+                  width: 20, height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: value ? color : Colors.white54,
+                    boxShadow: value ? [BoxShadow(color: color, blurRadius: 6)] : [],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ]),
@@ -390,6 +452,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(context),
             child: const Text('Supprimer', style: TextStyle(color: ZovaColors.error, fontWeight: FontWeight.w700))),
         ],
+      ),
+    );
+  }
+}
+
+// ── 3D Parallax Widget ──────────────────────────────────────────
+class _ParallaxCard extends StatefulWidget {
+  final Widget child;
+  const _ParallaxCard({required this.child});
+  @override State<_ParallaxCard> createState() => _ParallaxCardState();
+}
+
+class _ParallaxCardState extends State<_ParallaxCard> {
+  double _x = 0;
+  double _y = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onPanUpdate: (details) {
+        setState(() {
+          _x += details.delta.dy * 0.01;
+          _y -= details.delta.dx * 0.01;
+          _x = _x.clamp(-0.2, 0.2);
+          _y = _y.clamp(-0.2, 0.2);
+        });
+      },
+      onPanEnd: (_) {
+        setState(() {
+          _x = 0;
+          _y = 0;
+        });
+      },
+      child: Transform(
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.001)
+          ..rotateX(_x)
+          ..rotateY(_y),
+        alignment: FractionalOffset.center,
+        child: widget.child,
       ),
     );
   }

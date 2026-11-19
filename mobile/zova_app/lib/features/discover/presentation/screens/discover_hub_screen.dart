@@ -27,21 +27,23 @@ class DiscoverHubScreen extends StatelessWidget {
   const DiscoverHubScreen({super.key});
 
   static const _sections = [
-    _DiscoverSection('Communauté', [
-      _DiscoverItem(icon: Icons.live_tv_rounded,  label: 'Live',     subtitle: 'En direct maintenant', route: '/live',     color: Color(0xFFFF3B5C)),
-      _DiscoverItem(icon: Icons.message_rounded,  label: 'Messages', subtitle: 'Tes conversations',     route: '/messages', color: Color(0xFF29B6F6)),
-      _DiscoverItem(icon: Icons.groups_rounded,   label: 'Ambassadeur', subtitle: 'Parraine et gagne',  route: '/ambassador', color: Color(0xFF448AFF)),
+    _DiscoverSection('Communauté & Social', [
+      _DiscoverItem(icon: Icons.live_tv_rounded,    label: 'Live',        subtitle: 'Diffuse en direct',     route: '/live',        color: Color(0xFFFF3B5C)),
+      _DiscoverItem(icon: Icons.groups_rounded,      label: 'Ambassadeur', subtitle: 'Parraine et gagne',     route: '/ambassador',  color: Color(0xFF448AFF)),
+      _DiscoverItem(icon: Icons.favorite_rounded,    label: 'Dons',        subtitle: 'Soutiens une cause',    route: '/charities',   color: Color(0xFFFF6B6B)),
+      _DiscoverItem(icon: Icons.public_rounded,      label: 'Impact',      subtitle: 'ZOVA en chiffres',      route: '/impact',      color: Color(0xFF00BCD4)),
     ]),
     _DiscoverSection('Finance & Commerce', [
-      _DiscoverItem(icon: Icons.savings_rounded,  label: 'Tontine',     subtitle: 'Épargne collective',  route: '/tontines',   color: Color(0xFF7C4DFF)),
-      _DiscoverItem(icon: Icons.gavel_rounded,    label: 'Enchères',    subtitle: 'Enchères en direct',  route: '/auctions',   color: Color(0xFFFFB300)),
-      _DiscoverItem(icon: Icons.bolt_rounded,     label: 'Flash Sales', subtitle: 'Offres limitées',     route: '/flash-sales',color: Color(0xFFFF4081)),
-      _DiscoverItem(icon: Icons.account_balance_wallet_rounded, label: 'Portefeuille', subtitle: 'Solde et retraits', route: '/wallet', color: Color(0xFF00E5A0)),
-      _DiscoverItem(icon: Icons.favorite_rounded, label: 'Dons',        subtitle: 'Soutiens une cause',  route: '/charities',  color: Color(0xFFFF6B6B)),
+      _DiscoverItem(icon: Icons.casino_rounded,      label: 'Roue & Gains', subtitle: 'ZOVA Coins gratuits',   route: '/rewards/wheel', color: Color(0xFFFFB300)),
+      _DiscoverItem(icon: Icons.qr_code_scanner_rounded, label: 'Séquestre QR', subtitle: 'Scan & Déblocage P2P', route: '/escrow/qr', color: Color(0xFF00E5A0)),
+      _DiscoverItem(icon: Icons.savings_rounded,     label: 'Tontine',      subtitle: 'Épargne collective',   route: '/tontines',    color: Color(0xFF7C4DFF)),
+      _DiscoverItem(icon: Icons.gavel_rounded,       label: 'Enchères',     subtitle: 'Enchères en direct',   route: '/auctions',    color: Color(0xFFFFB300)),
+      _DiscoverItem(icon: Icons.bolt_rounded,        label: 'Flash Sales',  subtitle: 'Offres limitées',      route: '/flash-sales', color: Color(0xFFFF4081)),
+      _DiscoverItem(icon: Icons.account_balance_wallet_rounded, label: 'Portefeuille', subtitle: 'Solde & retraits', route: '/wallet', color: Color(0xFF00E5A0)),
     ]),
-    _DiscoverSection('Créateur', [
-      _DiscoverItem(icon: Icons.dashboard_rounded, label: 'Tableau de bord', subtitle: 'Tes statistiques', route: '/creator', color: Color(0xFFAB47BC)),
-      _DiscoverItem(icon: Icons.public_rounded,    label: 'Impact',          subtitle: 'ZOVA en chiffres', route: '/impact',  color: Color(0xFF00BCD4)),
+    _DiscoverSection('Espace Créateur', [
+      _DiscoverItem(icon: Icons.dashboard_rounded,   label: 'Dashboard',    subtitle: 'Tes statistiques',     route: '/creator',     color: Color(0xFFAB47BC)),
+      _DiscoverItem(icon: Icons.storefront_rounded,  label: 'Ma Boutique',  subtitle: 'Gérer tes produits',   route: '/explore',     color: Color(0xFF26A69A)),
     ]),
   ];
 

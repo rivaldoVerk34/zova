@@ -90,6 +90,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
       appBar: AppBar(backgroundColor: const Color(0xFF06060E), leading: IconButton(
         icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
         onPressed: () => Navigator.pop(context),
+        tooltip: 'Retour',
       )),
       body: Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Text('😕', style: TextStyle(fontSize: 56)),

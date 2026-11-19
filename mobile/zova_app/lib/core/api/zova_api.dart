@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'dart:convert';
+import 'package:http_parser/http_parser.dart';
 import 'package:zova_app/core/services/secure_storage_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -6,13 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final _storage = SecureStorageService.instance;
 
+const String _kCustomApiUrl = String.fromEnvironment('API_URL');
+
 String get _baseUrl {
-  if (kIsWeb) return 'http://localhost:3000/api/v1';
+  if (_kCustomApiUrl.isNotEmpty) return _kCustomApiUrl;
+  if (kIsWeb) return 'http://localhost:3001/api/v1';
   if (defaultTargetPlatform == TargetPlatform.android) {
-    // Utilisation de l'IP du Mac sur le réseau local Wi-Fi pour les téléphones physiques (Infinix, etc.)
-    return 'http://192.168.1.200:3000/api/v1';
+    // Émulateur Android (10.0.2.2). Pour appareil physique, passer --dart-define=API_URL=http://<IP>:3001/api/v1
+    return 'http://10.0.2.2:3001/api/v1';
   }
-  return 'http://localhost:3000/api/v1';
+  return 'http://localhost:3001/api/v1';
 }
 
 final zovaApiProvider = Provider<ZovaApi>((ref) => ZovaApi());
@@ -31,12 +36,31 @@ class ZovaApi {
   /// pour les appels ponctuels qui ne passent pas par une méthode dédiée de cette classe.
   Dio get dioClient => _dio;
 
+  Future<Response<T>> get<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) => _dio.get<T>(path, queryParameters: queryParameters, options: options);
+
+  Future<Response<T>> post<T>(
+    String path, {
+    Object? data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) => _dio.post<T>(path, data: data, queryParameters: queryParameters, options: options);
+
   ZovaApi() {
     _dio = Dio(BaseOptions(
       baseUrl: _baseUrl,
       connectTimeout: const Duration(seconds: 8),
       receiveTimeout: const Duration(seconds: 15),
-      headers: {'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true'},
+      headers: {
+        'Content-Type': 'application/json',
+        'ngrok-skip-browser-warning': 'true',
+        // Indique au backend s'il peut renvoyer le refresh token en JSON (mobile, pas de cookie natif)
+        // ou s'il doit s'appuyer uniquement sur le cookie httpOnly (web, protection anti-XSS)
+        'X-Client-Platform': kIsWeb ? 'web' : 'mobile',
+      },
     ));
 
     _dio.interceptors.add(InterceptorsWrapper(
@@ -46,16 +70,24 @@ class ZovaApi {
         handler.next(options);
       },
       onError: (error, handler) async {
-        if (error.response?.statusCode == 401) {
+        if (error.response?.statusCode == 401 && !error.requestOptions.path.contains('/auth/refresh')) {
           try {
             final refresh = await _storage.read(key: 'refresh_token');
             if (refresh != null) {
-              final res = await _dio.post('/auth/refresh', data: {'refreshToken': refresh});
-              final newToken = res.data['data']['accessToken'] as String;
-              await _storage.write(key: 'access_token', value: newToken);
-              error.requestOptions.headers['Authorization'] = 'Bearer $newToken';
-              final retryRes = await _dio.fetch(error.requestOptions);
-              return handler.resolve(retryRes);
+              // On utilise un Dio temporaire pour éviter de re-déclencher cet intercepteur
+              final tempDio = Dio(BaseOptions(baseUrl: _baseUrl, headers: {'X-Client-Platform': kIsWeb ? 'web' : 'mobile'}));
+              final res = await tempDio.post('/auth/refresh', data: {'refreshToken': refresh});
+              if (res.data['success'] == true) {
+                final newToken = res.data['data']['accessToken'] as String;
+                await _storage.write(key: 'access_token', value: newToken);
+                error.requestOptions.headers['Authorization'] = 'Bearer $newToken';
+                final retryRes = await _dio.fetch(error.requestOptions);
+                return handler.resolve(retryRes);
+              } else {
+                await _storage.deleteAll();
+              }
+            } else {
+              await _storage.deleteAll();
             }
           } catch (_) {
             await _storage.deleteAll();
@@ -93,18 +125,34 @@ class ZovaApi {
     } on DioException catch (e) {
       if (kDebugMode) print('🔥 DioException on login: ${e.message}');
       final d = e.response?.data;
-      if (d != null && d['error'] != null) {
+      final httpStatus = e.response?.statusCode ?? 401;
+
+      // 429 Rate Limit : message propre sans crash de cast
+      if (httpStatus == 429) {
         throw ZovaApiException(
-          message: d['error']['message'] ?? d['message'] ?? 'Identifiants incorrects',
-          code: d['error']['code'] ?? 'INVALID_CREDENTIALS',
-          status: e.response?.statusCode ?? 401,
+          message: 'Trop de tentatives. Réessayez dans quelques minutes.',
+          code: 'RATE_LIMITED',
+          status: 429,
         );
       }
-      // Aucune réponse structurée du serveur (timeout, hors-ligne, panne) : on ne simule jamais un succès
+
+      if (d != null && d is Map) {
+        final errorBlock = d['error'];
+        final msg = (errorBlock is Map ? errorBlock['message'] : null)
+            ?? d['message']
+            ?? 'Identifiants incorrects';
+        final code = (errorBlock is Map ? errorBlock['code'] : null)
+            ?? 'INVALID_CREDENTIALS';
+        throw ZovaApiException(
+          message: msg is String ? msg : 'Identifiants incorrects',
+          code: code is String ? code : 'INVALID_CREDENTIALS',
+          status: httpStatus,
+        );
+      }
       throw ZovaApiException(
         message: 'Connexion au serveur impossible. Vérifiez votre connexion internet.',
         code: 'NETWORK_ERROR',
-        status: e.response?.statusCode ?? 0,
+        status: httpStatus,
       );
     }
   }
@@ -136,21 +184,9 @@ class ZovaApi {
   }
 
   Future<Map<String, dynamic>> getMe() async {
-    try {
-      final res = await _dio.get('/auth/me');
-      final data = res.data;
-      return data['data'] ?? data ?? {};
-    } catch (_) {
-      return {
-        'id': 'usr_me_dev',
-        'username': 'verckys1998',
-        'email': 'verckys1998@gmail.com',
-        'role': 'superuser',
-        'is_verified': true,
-        'is_creator': true,
-        'wallet_balance': 250.00
-      };
-    }
+    final res = await _dio.get('/auth/me');
+    final data = res.data;
+    return data['data'] ?? data ?? {};
   }
 
   Future<Map<String, dynamic>> sendAssistantMessage(String message) async {
@@ -160,6 +196,29 @@ class ZovaApi {
       return data['data'] ?? {};
     } catch (_) {
       return {'reply': 'Je suis l\'Assistant IA ZOVA. Comment puis-je vous aider ?'};
+    }
+  }
+
+  /// Version streaming : émet un événement par morceau de texte reçu ({'delta': '...'})
+  /// puis un dernier événement {'done': true, ...} avec les métadonnées de fin.
+  Stream<Map<String, dynamic>> sendAssistantMessageStream(String message) async* {
+    final response = await _dio.post(
+      '/assistant/message/stream',
+      data: {'message': message},
+      options: Options(responseType: ResponseType.stream),
+    );
+
+    final byteStream = response.data.stream as Stream<List<int>>;
+    final lineStream = byteStream.transform(utf8.decoder).transform(const LineSplitter());
+
+    await for (final line in lineStream) {
+      if (line.trim().isEmpty) continue;
+      try {
+        yield jsonDecode(line) as Map<String, dynamic>;
+      } catch (_) {
+        // Ligne malformée ou incomplète (rare, coupure réseau) : on l'ignore plutôt
+        // que de faire planter tout le flux pour un seul morceau corrompu.
+      }
     }
   }
 
@@ -220,9 +279,9 @@ class ZovaApi {
     catch (_) { return []; }
   }
 
-  Future<List<dynamic>> getTrending() async {
+  Future<List<dynamic>> getTrending({int page = 1}) async {
     try {
-      final res = await _dio.get('/videos/trending');
+      final res = await _dio.get('/videos/trending', queryParameters: {'page': page, 'limit': 20});
       final data = res.data;
       if (data == null) return [];
       if (data['success'] == true && data['data'] != null) {
@@ -268,10 +327,14 @@ class ZovaApi {
       if (data != null && data['data'] != null) return data['data'] as Map<String, dynamic>;
       else if (data != null && data['comment'] != null) return data['comment'] as Map<String, dynamic>;
       return {};
-    } on DioException catch (e) { rethrow; }
+    } catch (_) { rethrow; }
   }
 
-  Future<Map<String, dynamic>> getMyProfile() async { return await getMe(); }
+  Future<Map<String, dynamic>> getMyProfile() async {
+    final res = await _dio.get('/users/me/profile');
+    final data = res.data;
+    return data['data'] ?? data ?? {};
+  }
 
   Future<void> deleteComment(String videoId, String commentId) async {
     await _dio.delete('/videos/$videoId/comments/$commentId');
@@ -345,7 +408,57 @@ class ZovaApi {
   Future<List<dynamic>> getCoinPackages() async {
     final res = await _dio.get('/payments/coins/packages');
     final data = res.data;
+    if (data['data'] is List) return data['data'] as List;
     return data['data']?['packages'] ?? data['packages'] ?? [];
+  }
+
+  Future<Map<String, dynamic>> getCoinBalance() async {
+    final res = await _dio.get('/payments/coins/balance');
+    final data = res.data;
+    return (data['data'] is Map<String, dynamic>) ? data['data'] as Map<String, dynamic> : {};
+  }
+
+  Future<Map<String, dynamic>> buyCoins({
+    required String packageId,
+    String provider = 'fedapay',
+    String? payCurrency,
+  }) async {
+    final res = await _dio.post('/payments/coins/buy', data: {
+      'packageId': packageId,
+      'provider': provider,
+      if (payCurrency != null) 'payCurrency': payCurrency,
+    });
+    final data = res.data;
+    return (data['data'] is Map<String, dynamic>) ? data['data'] as Map<String, dynamic> : data;
+  }
+
+  Future<List<dynamic>> getPaymentMethods() async {
+    final res = await _dio.get('/payments/methods');
+    final data = res.data;
+    return (data['data'] is List) ? data['data'] as List : [];
+  }
+
+  Future<Map<String, dynamic>> addMobileMoneyMethod({
+    required String mobileNumber,
+    required String mobileProvider,
+  }) async {
+    final res = await _dio.post('/payments/methods/mobile-money', data: {
+      'mobileNumber': mobileNumber,
+      'mobileProvider': mobileProvider,
+    });
+    final data = res.data;
+    return (data['data'] is Map<String, dynamic>) ? data['data'] as Map<String, dynamic> : data;
+  }
+
+  Future<Map<String, dynamic>> requestWithdrawal({
+    required double amount,
+    required String paymentMethodId,
+  }) async {
+    final res = await _dio.post('/payments/wallet/withdraw', data: {
+      'amount': amount,
+      'paymentMethodId': paymentMethodId,
+    });
+    return res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : {};
   }
 
   Future<Map<String, dynamic>> publishVideo({
@@ -519,15 +632,39 @@ class ZovaApi {
     }
   }
 
+  // Mimetype -> extension : le nom de fichier ET le Content-Type doivent être cohérents,
+  // sinon le serveur (multer fileFilter) rejette l'upload — critique sur le web où
+  // l'XFile.path est une URL blob sans extension exploitable.
+  static const _videoMimeToExt = {
+    'video/mp4': 'mp4',
+    'video/quicktime': 'mov',
+    'video/x-matroska': 'mkv',
+    'video/webm': 'webm',
+    'video/mpeg': 'mpeg',
+  };
+
   Future<Map<String, dynamic>> uploadVideo({
-    required String filePath, required String title, required String description,
+    required String filePath, String? mimeType, required String title, required String description,
     required List<String> hashtags, required String visibility,
     bool allowComments = true, bool allowDuet = true, void Function(double)? onProgress,
+    String? musicTrackId,
   }) async {
     try {
       final videoFile = XFile(filePath);
       final videoBytes = await videoFile.readAsBytes();
-      final formData = FormData.fromMap({'video': MultipartFile.fromBytes(videoBytes, filename: filePath.split('/').last)});
+
+      // On ne fait jamais confiance à filePath pour déduire le format (URL blob sur le web) :
+      // on part du vrai mimeType si connu, avec repli raisonnable sur MP4 sinon.
+      final resolvedMime = mimeType ?? 'video/mp4';
+      final ext = _videoMimeToExt[resolvedMime] ?? 'mp4';
+
+      final formData = FormData.fromMap({
+        'video': MultipartFile.fromBytes(
+          videoBytes,
+          filename: 'upload.$ext',
+          contentType: MediaType.parse(resolvedMime),
+        ),
+      });
       final uploadRes = await _dio.post('/videos/upload', data: formData,
         onSendProgress: (sent, total) { if (total > 0 && onProgress != null) onProgress(sent / total * 0.8); },
         options: Options(headers: {'Content-Type': 'multipart/form-data'}, sendTimeout: const Duration(minutes: 10), receiveTimeout: const Duration(minutes: 5)),
@@ -535,7 +672,11 @@ class ZovaApi {
       if (uploadRes.data['success'] != true) throw ZovaApiException(message: uploadRes.data['error']?['message'] ?? 'Erreur upload', code: uploadRes.data['error']?['code'] ?? 'UPLOAD_FAILED', status: 400);
       final videoId = uploadRes.data['data']['videoId'] as String;
       onProgress?.call(0.9);
-      final publishRes = await _dio.patch('/videos/$videoId/publish', data: {'title': title, 'description': description, 'visibility': visibility, 'hashtags': hashtags, 'allowComments': allowComments, 'allowDuet': allowDuet});
+      final publishRes = await _dio.patch('/videos/$videoId/publish', data: {
+        'title': title, 'description': description, 'visibility': visibility,
+        'hashtags': hashtags, 'allowComments': allowComments, 'allowDuet': allowDuet,
+        if (musicTrackId != null) 'musicTrackId': musicTrackId,
+      });
       onProgress?.call(1.0);
       if (publishRes.data['success'] != true) throw ZovaApiException(message: publishRes.data['error']?['message'] ?? 'Erreur publication', code: publishRes.data['error']?['code'] ?? 'PUBLISH_FAILED', status: 400);
       return publishRes.data['data'] as Map<String, dynamic>;
@@ -568,67 +709,16 @@ class ZovaApi {
     }
   }
 
-  static final List<Map<String, dynamic>> defaultMockVideos = [
-    {
-      'id': 'v1',
-      'title': 'Mode Wax & Haute Couture 2026 👗',
-      'description': 'Collection exclusive en Live Shopping ! Profitez du Co-Achat Groupé (-35%) et Séquestre Escrow QR.',
-      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-fashion-model-showing-a-yellow-dress-41548-large.mp4',
-      'thumbnail_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
-      'creator_id': 'c1',
-      'creator_username': 'Sarah_Mode_Dakar',
-      'creator_avatar_url': 'https://i.pravatar.cc/150?img=47',
-      'likes_count': 14200,
-      'comments_count': 890,
-      'shares_count': 420,
-      '_liked': false,
-      'products': [
-        {
-          'id': 'p1',
-          'name': 'Robe Haute Couture Wax',
-          'price': 24900,
-          'original_price': 38000,
-          'image_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400',
-          'co_buying_discount': 35,
-        }
-      ]
-    },
-    {
-      'id': 'v2',
-      'title': 'Unboxing iPhone Pro Max 📱',
-      'description': 'Smartphone 5G AMOLED dispo en Vente Flash & Tontine 4x sans frais avec garantie Séquestre QR.',
-      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-green-screen-41249-large.mp4',
-      'thumbnail_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
-      'creator_id': 'c2',
-      'creator_username': 'Tech_Zone_Abidjan',
-      'creator_avatar_url': 'https://i.pravatar.cc/150?img=12',
-      'likes_count': 38900,
-      'comments_count': 2410,
-      'shares_count': 1150,
-      '_liked': false,
-      'products': [
-        {
-          'id': 'p2',
-          'name': 'Smartphone Ultra AMOLED 5G',
-          'price': 185000,
-          'original_price': 240000,
-          'image_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400',
-          'co_buying_discount': 25,
-        }
-      ]
-    },
-  ];
-
   Future<List<dynamic>> exploreVideos({String? search, String? hashtag, int page = 1}) async {
     try {
       final res = await _dio.get('/videos/explore', queryParameters: {'page': page, 'limit': 20, if (search != null && search.isNotEmpty) 'search': search, if (hashtag != null && hashtag.isNotEmpty) 'hashtag': hashtag});
       final data = res.data;
-      if (data != null && data['success'] == true && data['data'] is List && (data['data'] as List).isNotEmpty) {
+      if (data != null && data['success'] == true && data['data'] is List) {
         return data['data'];
       }
-      return defaultMockVideos;
+      return [];
     } catch (_) {
-      return defaultMockVideos;
+      return [];
     }
   }
 
@@ -637,6 +727,15 @@ class ZovaApi {
       final res = await _dio.get('/videos/hashtags/trending');
       final data = res.data;
       if (data['success'] == true) { final tags = data['data']; return tags is List ? tags : []; }
+      return [];
+    } on DioException catch (_) { return []; }
+  }
+
+  Future<List<dynamic>> getMusicLibrary() async {
+    try {
+      final res = await _dio.get('/videos/music/library');
+      final data = res.data;
+      if (data['success'] == true) { final tracks = data['data']; return tracks is List ? tracks : []; }
       return [];
     } on DioException catch (_) { return []; }
   }
@@ -697,8 +796,27 @@ class ZovaApi {
     return res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : {};
   }
 
+  Future<void> confirmReceipt(String orderId) async {
+    await _dio.post('/commerce/orders/$orderId/confirm-receipt');
+  }
+
+  Future<void> fileDispute(String orderId, String reason) async {
+    await _dio.post('/commerce/orders/$orderId/dispute', data: {'reason': reason});
+  }
+
+  Future<List<dynamic>> listDisputes() async {
+    final res = await _dio.get('/admin/disputes');
+    final data = res.data;
+    if (data['success'] == true) { final rows = data['data']; return rows is List ? rows : []; }
+    return [];
+  }
+
+  Future<void> resolveDispute(String holdId, String decision) async {
+    await _dio.post('/admin/disputes/$holdId/resolve', data: {'decision': decision});
+  }
+
   Future<void> cancelOrder(String orderId) async {
-    await _dio.delete('/orders/$orderId');
+    await _dio.delete('/commerce/orders/$orderId');
   }
 
   // ── PAIEMENTS ─────────────────────────────────────────────────
@@ -1009,4 +1127,43 @@ class ZovaApi {
     }
   }
 
+  Future<void> submitVerificationRequest({
+    required String fullName,
+    required String category, // 'creator', 'business', 'influencer', 'public_figure'
+    required String documentType, // 'id_card', 'passport', 'driver_license'
+    required String documentUrl,
+    String? bio,
+  }) async {
+    try {
+      await _dio.post('/user/verify-request', data: {
+        'fullName': fullName,
+        'category': category,
+        'documentType': documentType,
+        'documentUrl': documentUrl,
+        'bio': bio,
+      });
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      throw ZovaApiException(
+        message: d?['error']?['message'] ?? 'Erreur lors de la demande de vérification',
+        code: d?['error']?['code'] ?? 'VERIFY_REQUEST_FAILED',
+        status: e.response?.statusCode ?? 0,
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> rewardWatch(String videoId, int watchPct) async {
+    try {
+      final res = await _dio.post('/videos/$videoId/watch-reward', data: {'watchPct': watchPct});
+      return res.data;
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      throw ZovaApiException(
+        message: d?['error']?['message'] ?? d?['message'] ?? 'Erreur Watch-to-Earn',
+        code: 'WATCH_REWARD_ERROR',
+        status: e.response?.statusCode ?? 0,
+      );
+    }
+  }
 }
+

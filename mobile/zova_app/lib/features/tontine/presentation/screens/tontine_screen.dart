@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 
@@ -41,7 +42,7 @@ class TontineScreen extends ConsumerWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [Color(0xFF00D4AA), Color(0xFF00A878)]).createShader(b),
               child: const Text('Tontine Digitale 🤝', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
-            Text('Commandez ensemble, payez votre part', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+            Text('Commandez ensemble, payez votre part', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 11)),
           ])),
         ])),
 
@@ -182,7 +183,7 @@ class _TontineCardState extends State<_TontineCard> {
             Row(children: [
               const Icon(Icons.person_outline_rounded, color: ZovaColors.primary, size: 13),
               const SizedBox(width: 4),
-              Text('Organisé par @$organizer', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+              Text('Organisé par @$organizer', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 11)),
             ]),
             const SizedBox(height: 12),
 
@@ -217,12 +218,12 @@ class _TontineCardState extends State<_TontineCard> {
 
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Ta part', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 10)),
+                Text('Ta part', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 10)),
                 Text('${amtPerMember.toStringAsFixed(0)} FCFA', style: const TextStyle(color: Color(0xFF00D4AA), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
               ]),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('Total produit', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 10)),
-                Text('${total.toStringAsFixed(0)} FCFA', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                Text('Total produit', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 10)),
+                Text('${total.toStringAsFixed(0)} FCFA', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
               ]),
             ]),
 
@@ -335,9 +336,9 @@ class _CreateTontineSheetState extends ConsumerState<_CreateTontineSheet> {
       const Align(alignment: Alignment.centerLeft, child: Text('Nombre de membres cible', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
       const SizedBox(height: 8),
       Row(children: [
-        IconButton(onPressed: () => setState(() => _targetMembers = (_targetMembers - 1).clamp(2, 20)), icon: const Icon(Icons.remove_circle_outline, color: Colors.white)),
+        IconButton(onPressed: () => setState(() => _targetMembers = (_targetMembers - 1).clamp(2, 20)), tooltip: 'Réduire le nombre de membres', icon: const Icon(Icons.remove_circle_outline, color: Colors.white)),
         Text('$_targetMembers', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-        IconButton(onPressed: () => setState(() => _targetMembers = (_targetMembers + 1).clamp(2, 20)), icon: const Icon(Icons.add_circle_outline, color: Colors.white)),
+        IconButton(onPressed: () => setState(() => _targetMembers = (_targetMembers + 1).clamp(2, 20)), tooltip: 'Augmenter le nombre de membres', icon: const Icon(Icons.add_circle_outline, color: Colors.white)),
       ]),
 
       const SizedBox(height: 8),

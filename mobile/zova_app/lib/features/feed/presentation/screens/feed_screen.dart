@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:zova_app/features/commerce/presentation/widgets/add_to_cart_sheet.dart';
+import '../widgets/watch_reward_toaster.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 
@@ -18,6 +20,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   List<Map<String,dynamic>> _videos = [];
   bool _loading = true;
   int  _current = 0;
+  int  _page = 1;
+  bool _loadingMore = false;
+  bool _hasMore = true;
 
   @override
   void initState() {
@@ -33,105 +38,71 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     super.dispose();
   }
 
+  bool _usingTrendingFallback = false;
+
   Future<void> _load() async {
+    List<dynamic> data = [];
     try {
-      final api = ref.read(zovaApiProvider);
-      List<dynamic> data = [];
-      try { data = await api.getFeed(); } catch (_) {}
+      data = await _fetchFeedFirstPage();
       if (data.isEmpty) {
-        try { data = await api.getTrending(); } catch (_) {}
+        data = await _fetchTrendingFirstPage();
+        _usingTrendingFallback = true;
       }
-      if (data.isEmpty) {
-        data = _defaultFeedVideos;
-      }
+      if (data.isEmpty) _hasMore = false;
       if (mounted) setState(() {
         _videos = data.cast<Map<String,dynamic>>();
+        _page = 1;
         _loading = false;
       });
     } catch (_) {
+      // Vraie erreur réseau : on ne remplit jamais le feed avec du faux contenu.
+      // L'écran affichera l'état "Aucune vidéo" avec un bouton Actualiser.
       if (mounted) setState(() {
-        _videos = _defaultFeedVideos;
+        _videos = [];
+        _hasMore = false;
         _loading = false;
       });
     }
   }
 
-  static final List<Map<String, dynamic>> _defaultFeedVideos = [
-    {
-      'id': 'v1',
-      'title': 'Mode Wax & Haute Couture 2026 👗',
-      'description': 'Collection exclusive en Live Shopping ! Profitez du Co-Achat Groupé (-35%) et Séquestre Escrow QR.',
-      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-fashion-model-showing-a-yellow-dress-41548-large.mp4',
-      'thumbnail_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
-      'creator_id': 'c1',
-      'creator_username': 'Sarah_Mode_Dakar',
-      'creator_avatar_url': 'https://i.pravatar.cc/150?img=47',
-      'likes_count': 14200,
-      'comments_count': 890,
-      'shares_count': 420,
-      '_liked': false,
-      'products': [
-        {
-          'id': 'p1',
-          'name': 'Robe Haute Couture Wax',
-          'price': 24900,
-          'original_price': 38000,
-          'image_url': 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400',
-          'co_buying_discount': 35,
-        }
-      ]
-    },
-    {
-      'id': 'v2',
-      'title': 'Unboxing iPhone Pro Max 📱',
-      'description': 'Smartphone 5G AMOLED dispo en Vente Flash & Tontine 4x sans frais avec garantie Séquestre QR.',
-      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-green-screen-41249-large.mp4',
-      'thumbnail_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
-      'creator_id': 'c2',
-      'creator_username': 'Tech_Zone_Abidjan',
-      'creator_avatar_url': 'https://i.pravatar.cc/150?img=12',
-      'likes_count': 38900,
-      'comments_count': 2410,
-      'shares_count': 1150,
-      '_liked': false,
-      'products': [
-        {
-          'id': 'p2',
-          'name': 'Smartphone Ultra AMOLED 5G',
-          'price': 185000,
-          'original_price': 240000,
-          'image_url': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400',
-          'co_buying_discount': 25,
-        }
-      ]
-    },
-    {
-      'id': 'v3',
-      'title': 'Sneakers Limited Edition 2026 👟',
-      'description': 'Édition collector disponible en Enchères Live & Livraison Express Point Relais Quartier.',
-      'video_url': 'https://assets.mixkit.co/videos/preview/mixkit-close-up-of-a-person-putting-on-sneakers-42686-large.mp4',
-      'thumbnail_url': 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800',
-      'creator_id': 'c3',
-      'creator_username': 'Kicks_Cotonou',
-      'creator_avatar_url': 'https://i.pravatar.cc/150?img=33',
-      'likes_count': 22400,
-      'comments_count': 1300,
-      'shares_count': 670,
-      '_liked': false,
-      'products': [
-        {
-          'id': 'p3',
-          'name': 'Sneakers Air Legacy Edition',
-          'price': 45000,
-          'original_price': 60000,
-          'image_url': 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=400',
-          'co_buying_discount': 30,
-        }
-      ]
-    },
-  ];
+  Future<List<dynamic>> _fetchFeedFirstPage() async {
+    final api = ref.read(zovaApiProvider);
+    return await api.getFeed(page: 1);
+  }
+
+  Future<List<dynamic>> _fetchTrendingFirstPage() async {
+    final api = ref.read(zovaApiProvider);
+    return await api.getTrending(page: 1);
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    _loadingMore = true;
+    try {
+      final api = ref.read(zovaApiProvider);
+      final nextPage = _page + 1;
+      final data = _usingTrendingFallback
+          ? await api.getTrending(page: nextPage)
+          : await api.getFeed(page: nextPage);
+      if (data.isEmpty) {
+        _hasMore = false;
+      } else if (mounted) {
+        setState(() {
+          _videos = [..._videos, ...data.cast<Map<String,dynamic>>()];
+          _page = nextPage;
+        });
+      }
+    } catch (_) {
+      // Échec silencieux : on retentera au prochain déclenchement du scroll,
+      // pas la peine d'interrompre l'expérience du feed pour un pic réseau ponctuel.
+    } finally {
+      _loadingMore = false;
+    }
+  }
+
 
   Future<void> _like(int i) async {
+    HapticFeedback.lightImpact();
     final liked = _videos[i]['_liked'] as bool? ?? false;
     final count = int.tryParse(_videos[i]['likes_count']?.toString() ?? '0') ?? 0;
     if (mounted) setState(() {
@@ -193,7 +164,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           controller: _pageCtrl,
           scrollDirection: Axis.vertical,
           itemCount: _videos.length,
-          onPageChanged: (i) => setState(() => _current = i),
+          onPageChanged: (i) {
+            setState(() => _current = i);
+            // À 3 vidéos de la fin, on charge la page suivante en arrière-plan
+            if (i >= _videos.length - 3) _loadMore();
+          },
           itemBuilder: (_, i) {
             final products = (_videos[i]['products'] as List? ?? [])
                 .cast<Map<String,dynamic>>();
@@ -210,62 +185,46 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         ),
         // Header
         SafeArea(child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(children: [
             ShaderMask(
               shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-              child: const Text('ZOVA', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, fontFamily: 'Syne', letterSpacing: -1)),
+              child: const Text('ZOVA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, fontFamily: 'Syne', letterSpacing: -1)),
             ),
             const Spacer(),
+            // Flash Sales — dérivé de la marque (gold/primary), pas une couleur hors palette
             GestureDetector(
               onTap: () => context.push('/flash-sales'),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFF6B00), Color(0xFFFF0050)]),
+                  gradient: const LinearGradient(colors: [ZovaColors.gold, ZovaColors.secondary]),
                   borderRadius: BorderRadius.circular(20),
-                  boxShadow: [BoxShadow(color: const Color(0xFFFF0050).withOpacity(0.4), blurRadius: 8)],
+                  boxShadow: [BoxShadow(color: ZovaColors.gold.withOpacity(0.35), blurRadius: 10)],
                 ),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('⚡', style: TextStyle(fontSize: 12)),
-                  SizedBox(width: 4),
-                  Text('FLASH', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.bolt_rounded, color: Colors.white, size: 13),
+                  const SizedBox(width: 3),
+                  Text('FLASH', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                 ]),
               ),
             ),
             const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => context.push('/auctions'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.black38, borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white12)),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('🔨', style: TextStyle(fontSize: 12)),
-                  SizedBox(width: 4),
-                  Text('BID', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
-                ]),
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => context.push('/search'),
-              child: Container(
-                width: 36, height: 36,
-                decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white12)),
-                child: const Icon(Icons.search_rounded, color: Colors.white, size: 20)),
-            ),
-            const SizedBox(width: 8),
+            // Live — même famille de marque que Flash (gradient primaire), pouls animé
+            // au lieu d'un rouge générique qui entre en compétition avec l'identité ZOVA.
             GestureDetector(
               onTap: () => context.push('/live'),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(color: Colors.red.withOpacity(0.9), borderRadius: BorderRadius.circular(20)),
-                child: const Row(children: [
-                  Icon(Icons.circle, color: Colors.white, size: 8),
-                  SizedBox(width: 5),
-                  Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  gradient: ZovaColors.gradientPrimary,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.35), blurRadius: 10)],
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const _LivePulseDot(),
+                  const SizedBox(width: 5),
+                  Text('LIVE', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                 ]),
               ),
             ),
@@ -276,8 +235,32 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 }
 
+// ── LivePulseDot ─────────────────────────────────────────────
+// Point animé signalant "en direct" — remplace l'icône statique par un pouls
+// discret, seule animation ambiante du header (restraint : un seul effet, pas plusieurs).
+class _LivePulseDot extends StatefulWidget {
+  const _LivePulseDot();
+  @override
+  State<_LivePulseDot> createState() => _LivePulseDotState();
+}
+
+class _LivePulseDotState extends State<_LivePulseDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() { _ctrl.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut)),
+    child: const Icon(Icons.circle, color: Colors.white, size: 7),
+  );
+}
+
 // ── VideoCard ─────────────────────────────────────────────────
-class _VideoCard extends StatefulWidget {
+class _VideoCard extends ConsumerStatefulWidget {
   final Map<String,dynamic> video;
   final bool isActive;
   final List<Map<String,dynamic>> products;
@@ -293,15 +276,18 @@ class _VideoCard extends StatefulWidget {
     this.products = const [],
   });
 
-  @override State<_VideoCard> createState() => _VideoCardState();
+  @override ConsumerState<_VideoCard> createState() => _VideoCardState();
 }
 
-class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMixin {
+class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProviderStateMixin {
   VideoPlayerController? _ctrl;
   bool _initialized = false;
   bool _showHeart   = false;
   bool _muted       = false;
   bool _showProduct = false;
+  bool _rewardRequested = false;
+  bool _showRewardToaster = false;
+  int _coinsWon = 5;
   late AnimationController _heartAnim;
 
   @override
@@ -326,15 +312,47 @@ class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMi
       await _ctrl!.initialize();
       _ctrl!.setLooping(true);
       _ctrl!.setVolume(_muted ? 0 : 1);
+      _ctrl!.addListener(_videoListener);
       if (widget.isActive) _ctrl!.play();
       if (mounted) setState(() => _initialized = true);
     } catch (_) {}
   }
 
+  void _videoListener() {
+    if (_ctrl == null || _rewardRequested || !widget.isActive) return;
+    final total = _ctrl!.value.duration.inMilliseconds;
+    final pos = _ctrl!.value.position.inMilliseconds;
+    if (total > 0 && pos > 0) {
+      final pct = (pos / total * 100).toInt();
+      if (pct >= 80) {
+        _rewardRequested = true;
+        _claimReward(pct);
+      }
+    }
+  }
+
+  Future<void> _claimReward(int pct) async {
+    try {
+      final res = await ref.read(zovaApiProvider).rewardWatch(widget.video['id'], pct);
+      if (res['success'] == true && res['already_rewarded'] == false && mounted) {
+        final coins = (res['coins_awarded'] as num?)?.toInt() ?? 5;
+        HapticFeedback.heavyImpact();
+        setState(() {
+          _coinsWon = coins;
+          _showRewardToaster = true;
+        });
+        Future.delayed(const Duration(seconds: 4), () {
+          if (mounted) setState(() => _showRewardToaster = false);
+        });
+      }
+    } catch (_) {}
+  }
+
   @override
-  void dispose() { _heartAnim.dispose(); _ctrl?.dispose(); super.dispose(); }
+  void dispose() { _ctrl?.removeListener(_videoListener); _heartAnim.dispose(); _ctrl?.dispose(); super.dispose(); }
 
   void _doubleTap() {
+    HapticFeedback.mediumImpact();
     widget.onLike();
     setState(() => _showHeart = true);
     _heartAnim.forward(from: 0).then((_) {
@@ -404,6 +422,18 @@ class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMi
           child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 120),
         )),
 
+        // ── Toast Récompense Coins TikTok-Style ──
+        if (_showRewardToaster)
+          Positioned(
+            top: 70, left: 0, right: 0,
+            child: Center(
+              child: WatchRewardToaster(
+                coinsEarned: _coinsWon,
+                onDismiss: () => setState(() => _showRewardToaster = false),
+              ),
+            ),
+          ),
+
         // ── Progress bar ──
         if (_initialized && _ctrl != null) Positioned(
           bottom: 0, left: 0, right: 0,
@@ -430,48 +460,51 @@ class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMi
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                // Vitrine boutique : verre dépoli teinté marque plutôt qu'un noir plein —
+                // signale "ceci est une fenêtre commerçante", pas un simple encart.
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.85),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: ZovaColors.primary.withOpacity(0.6), width: 1.5),
-                  boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.3), blurRadius: 16)],
+                  gradient: LinearGradient(
+                    colors: [ZovaColors.bg2.withOpacity(0.92), ZovaColors.primaryDark.withOpacity(0.85)],
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withOpacity(0.18), width: 1),
+                  boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.35), blurRadius: 20, offset: const Offset(0, 6))],
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  // Image produit
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     child: widget.products.first['image'] != null
                       ? Image.network(widget.products.first['image'] as String,
-                          width: 48, height: 48, fit: BoxFit.cover,
+                          width: 50, height: 50, fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => _ProductEmoji())
                       : _ProductEmoji(),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 11),
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text(
                       widget.products.first['title'] as String? ?? 'Produit',
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.dmSans(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       _formatPrice(
                         widget.products.first['base_price'],
                         widget.products.first['currency_code'] as String?,
                       ),
-                      style: const TextStyle(color: ZovaColors.primary, fontSize: 13, fontWeight: FontWeight.w800),
+                      style: GoogleFonts.dmSans(color: ZovaColors.accent, fontSize: 13, fontWeight: FontWeight.w800),
                     ),
                   ]),
-                  const SizedBox(width: 10),
-                  // Bouton ajouter
+                  const SizedBox(width: 11),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                     decoration: BoxDecoration(
-                      gradient: ZovaColors.gradientPrimary,
-                      borderRadius: BorderRadius.circular(10),
+                      gradient: ZovaColors.gradientAccent,
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Text('Acheter', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    child: Text('Acheter', style: GoogleFonts.dmSans(color: Colors.black, fontSize: 11, fontWeight: FontWeight.w800)),
                   ),
                 ]),
               ),
@@ -500,8 +533,8 @@ class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMi
               ),
               const SizedBox(width: 10),
               Row(children: [
-                Text('@$creator', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14,
-                  shadows: [Shadow(color: Colors.black87, blurRadius: 6)])),
+                Text('@$creator', style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14,
+                  shadows: const [Shadow(color: Colors.black87, blurRadius: 6)])),
                 if (verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 15)],
               ]),
               const SizedBox(width: 10),
@@ -509,19 +542,19 @@ class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMi
             ]),
             const SizedBox(height: 10),
             if (title.isNotEmpty) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3,
-                shadows: [Shadow(color: Colors.black87, blurRadius: 6)])),
+              style: GoogleFonts.dmSans(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3,
+                shadows: const [Shadow(color: Colors.black87, blurRadius: 6)])),
             if (desc.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 13,
-                  shadows: [Shadow(color: Colors.black54, blurRadius: 4)])),
+                style: GoogleFonts.dmSans(color: Colors.white70, fontSize: 13,
+                  shadows: const [Shadow(color: Colors.black54, blurRadius: 4)])),
             ],
             if (tags.isNotEmpty) ...[
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: tags.take(4).map((t) =>
-                Text('#$t', style: const TextStyle(color: ZovaColors.accent, fontSize: 13, fontWeight: FontWeight.w500,
-                  shadows: [Shadow(color: Colors.black87, blurRadius: 4)]))).toList()),
+                Text('#$t', style: GoogleFonts.dmSans(color: ZovaColors.accent, fontSize: 13, fontWeight: FontWeight.w500,
+                  shadows: const [Shadow(color: Colors.black87, blurRadius: 4)]))).toList()),
             ],
             const SizedBox(height: 8),
             Container(
@@ -530,7 +563,7 @@ class _VideoCardState extends State<_VideoCard> with SingleTickerProviderStateMi
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.music_note_rounded, color: Colors.white70, size: 12),
                 const SizedBox(width: 4),
-                Text('Son original — @$creator', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                Text('Son original — @$creator', style: GoogleFonts.dmSans(color: Colors.white70, fontSize: 11)),
               ]),
             ),
           ]),
@@ -597,6 +630,9 @@ class _ProductEmoji extends StatelessWidget {
 }
 
 // ── SideAction ────────────────────────────────────────────────
+// Signature du feed : un anneau en gradient marque qui apparaît autour du bouton
+// engagé (like/shop) au lieu du cercle plein générique — même geste que toutes
+// les apps vidéo verticales, mais l'exécution porte la marque ZOVA, pas un clone.
 class _SideAction extends StatelessWidget {
   final Widget child; final String label; final VoidCallback onTap; final bool highlight;
   const _SideAction({required this.child, required this.label, required this.onTap, this.highlight = false});
@@ -607,18 +643,27 @@ class _SideAction extends StatelessWidget {
     child: Padding(padding: const EdgeInsets.only(bottom: 22),
       child: Column(children: [
         AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
           width: 50, height: 50,
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: highlight ? ZovaColors.primary.withOpacity(0.2) : Colors.black38,
+            gradient: highlight ? ZovaColors.gradientPrimary : null,
+            color: highlight ? null : Colors.transparent,
             shape: BoxShape.circle,
-            border: Border.all(color: highlight ? ZovaColors.primary.withOpacity(0.4) : Colors.white12),
           ),
-          child: Center(child: child),
+          child: Container(
+            decoration: BoxDecoration(
+              color: highlight ? ZovaColors.bg1.withOpacity(0.4) : Colors.black38,
+              shape: BoxShape.circle,
+              border: highlight ? null : Border.all(color: Colors.white12),
+            ),
+            child: Center(child: child),
+          ),
         ),
         const SizedBox(height: 5),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600,
-          shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
+        Text(label, style: GoogleFonts.dmSans(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600,
+          shadows: const [Shadow(color: Colors.black87, blurRadius: 4)])),
       ]),
     ),
   );

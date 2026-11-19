@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import 'camera_record_screen.dart';
+import 'video_edit_screen.dart';
 
 class UploadScreen extends ConsumerStatefulWidget {
   const UploadScreen({super.key});
@@ -19,6 +21,8 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   File?   _videoFile;
   String? _videoPath;
+  String? _videoMimeType;
+  String? _musicTrackId;
   bool    _uploading   = false;
   double  _progress    = 0;
   String  _visibility  = 'public';
@@ -45,9 +49,10 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       );
       if (picked != null && mounted) {
         setState(() {
-          _videoPath = picked.path;
-          _videoFile = File(picked.path);
-          _error     = null;
+          _videoPath     = picked.path;
+          _videoMimeType = picked.mimeType;
+          _videoFile     = File(picked.path);
+          _error         = null;
         });
       }
     } catch (e) {
@@ -57,14 +62,25 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   Future<void> _pickFromCamera() async {
     try {
-      final path = await Navigator.of(context).push<String>(
+      final rawFile = await Navigator.of(context).push<XFile>(
         MaterialPageRoute(builder: (_) => const CameraRecordScreen(), fullscreenDialog: true),
       );
-      if (path != null && mounted) {
+      if (rawFile == null || !mounted) return;
+
+      // Étape d'édition (trim toujours proposé + filtres couleur) avant upload.
+      // VideoEditScreen renvoie {'file': XFile, 'musicTrackId': String?} ou null si annulé.
+      final result = await Navigator.of(context).push<Map<String, dynamic>>(
+        MaterialPageRoute(builder: (_) => VideoEditScreen(videoFile: rawFile), fullscreenDialog: true),
+      );
+      final file = (result?['file'] as XFile?) ?? rawFile; // si annulé, on garde la vidéo brute
+      final musicTrackId = result?['musicTrackId'] as String?;
+      if (mounted) {
         setState(() {
-          _videoPath = path;
-          _videoFile = File(path);
-          _error     = null;
+          _videoPath     = file.path;
+          _videoMimeType = file.mimeType;
+          _videoFile     = File(file.path);
+          _musicTrackId  = musicTrackId;
+          _error         = null;
         });
       }
     } catch (e) {
@@ -98,12 +114,14 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       final api = ref.read(zovaApiProvider);
       await api.uploadVideo(
         filePath: _videoPath!,
+        mimeType: _videoMimeType,
         title: _titleCtrl.text.trim(),
         description: _descCtrl.text.trim(),
         hashtags: _hashtags,
         visibility: _visibility,
         allowComments: _allowComments,
         allowDuet: _allowDuet,
+        musicTrackId: _musicTrackId,
         onProgress: (p) { if (mounted) setState(() => _progress = p); },
       );
 
@@ -234,7 +252,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 const SizedBox(height: 24),
 
                 // Titre
-                const Text('Titre *', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('Titre *', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _titleCtrl,
@@ -255,7 +273,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 const SizedBox(height: 16),
 
                 // Description
-                const Text('Description', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('Description', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _descCtrl,
@@ -277,7 +295,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 const SizedBox(height: 16),
 
                 // Hashtags
-                const Text('Hashtags', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('Hashtags', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: TextField(
@@ -330,7 +348,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 const SizedBox(height: 20),
 
                 // Visibilité
-                const Text('Visibilité', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('Visibilité', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(color: const Color(0xFF0E0E18), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF1e1e2e))),
@@ -346,7 +364,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 const SizedBox(height: 20),
 
                 // Options
-                const Text('Options', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('Options', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(color: const Color(0xFF0E0E18), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF1e1e2e))),

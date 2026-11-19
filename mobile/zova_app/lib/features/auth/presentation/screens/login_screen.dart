@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/services/facebook_oauth_service.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../widgets/google_button_web.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -68,8 +72,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
   Future<void> _loginWithGoogle() async {
     setState(() { _googleLoading = true; _error = null; });
     try {
-      await ref.read(authStateProvider.notifier).login('google_user@zova.app', 'zova_oauth_2026');
-      if (mounted) context.go('/feed');
+      final googleUser = await GoogleSignIn(scopes: ['email', 'profile']).signIn();
+      if (googleUser == null) {
+        // Utilisateur a annulé la connexion : pas d'erreur à afficher
+        return;
+      }
+      final googleAuth = await googleUser.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null) throw Exception('idToken manquant');
+      await _handleGoogleCredential(idToken);
     } catch (_) {
       if (mounted) setState(() => _error = 'Connexion Google échouée. Réessayez.');
     } finally {
@@ -77,10 +88,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     }
   }
 
+  Future<void> _handleGoogleCredential(String idToken) async {
+    await ref.read(authStateProvider.notifier).loginWithGoogleToken(idToken);
+    if (mounted) context.go('/feed');
+  }
+
   Future<void> _loginWithFacebook() async {
     setState(() { _facebookLoading = true; _error = null; });
     try {
-      await ref.read(authStateProvider.notifier).login('facebook_user@zova.app', 'zova_oauth_2026');
+      final fbToken = await FacebookOAuthService.signIn(context);
+      if (fbToken == null) {
+        // Utilisateur a annulé la connexion (fermeture du dialogue Facebook) : pas d'erreur à afficher
+        return;
+      }
+      await ref.read(authStateProvider.notifier).loginWithFacebookToken(fbToken);
       if (mounted) context.go('/feed');
     } catch (_) {
       if (mounted) setState(() => _error = 'Connexion Facebook échouée. Réessayez.');
@@ -182,35 +203,80 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
   }
 
   Widget _buildHeader() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.center,
     children: [
-      ShaderMask(
-        shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-        child: const Text('ZOVA', style: TextStyle(
-          fontSize: 36, fontWeight: FontWeight.w900, color: Colors.white,
-          fontFamily: 'Syne', letterSpacing: -1.5)),
+      const SizedBox(height: 12),
+      // Logo minimaliste centré dans une carte arrondie sobre (inspiré d'Amaze GO! / Oakever)
+      Container(
+        width: 84,
+        height: 84,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.white.withOpacity(0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: const Center(
+          child: Text(
+            'Z',
+            style: TextStyle(
+              fontSize: 46,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'Syne',
+              color: Color(0xFF080C14),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 24),
+      const Text(
+        'ZOVA',
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+          fontFamily: 'Syne',
+          letterSpacing: -0.5,
+        ),
       ),
       const SizedBox(height: 8),
-      const Text('Connexion', style: TextStyle(
-        color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text('Bienvenue ! Connecte-toi pour continuer.',
-        style: TextStyle(color: ZovaColors.text2Dark, fontSize: 14)),
+      Text(
+        'Social Commerce • Live • Tontine',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Colors.white.withOpacity(0.6),
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
+        ),
+      ),
+      const SizedBox(height: 8),
     ],
   );
 
   Widget _buildSocialButtons() => Column(
     children: [
-      _SocialButton(
-        loading: _googleLoading,
-        disabled: _facebookLoading || _loading,
-        onTap: _loginWithGoogle,
-        icon: 'G',
-        iconColor: const Color(0xFF4285F4),
-        label: 'Continuer avec Google',
-        bgColor: const Color(0xFF141B2A),
-        borderColor: const Color(0xFF1E2A3A),
-      ),
+      // Sur le web, Google exige d'afficher son propre bouton officiel (Google Identity
+      // Services) pour des raisons de sécurité — impossible de déclencher la connexion
+      // depuis un bouton personnalisé comme sur mobile.
+      if (kIsWeb)
+        Center(child: buildGoogleWebButton(onCredential: _handleGoogleCredential))
+      else
+        _SocialButton(
+          loading: _googleLoading,
+          disabled: _facebookLoading || _loading,
+          onTap: _loginWithGoogle,
+          icon: 'G',
+          iconColor: const Color(0xFF4285F4),
+          label: 'Continuer avec Google',
+          bgColor: const Color(0xFF141B2A),
+          borderColor: const Color(0xFF1E2A3A),
+        ),
       const SizedBox(height: 10),
       _SocialButton(
         loading: _facebookLoading,

@@ -93,6 +93,48 @@ export async function getOrder(req, res, next) {
   } catch (err) { next(err); }
 }
 
+export async function cancelOrder(req, res, next) {
+  try {
+    ok(res, await commerceService.cancelOrder(req.params.id, req.user.id));
+  } catch (err) { next(err); }
+}
+
+export async function confirmReceipt(req, res, next) {
+  try {
+    ok(res, await commerceService.confirmReceipt(req.params.id, req.user.id));
+  } catch (err) { next(err); }
+}
+
+export async function fileDispute(req, res, next) {
+  try {
+    ok(res, await commerceService.fileDispute(req.params.id, req.user.id, req.body.reason));
+  } catch (err) { next(err); }
+}
+
+export async function listDisputes(req, res, next) {
+  try {
+    ok(res, await commerceService.listDisputes());
+  } catch (err) { next(err); }
+}
+
+export async function resolveDispute(req, res, next) {
+  try {
+    ok(res, await commerceService.resolveDispute(req.params.holdId, req.body.decision, req.user.id));
+  } catch (err) { next(err); }
+}
+
+export async function generateEscrowQr(req, res, next) {
+  try {
+    ok(res, await commerceService.generateEscrowQr(req.body.escrowId, req.user.id));
+  } catch (err) { next(err); }
+}
+
+export async function verifyEscrowQrScan(req, res, next) {
+  try {
+    ok(res, await commerceService.verifyEscrowQrScan(req.body.qrToken, req.user.id));
+  } catch (err) { next(err); }
+}
+
 export async function listFlashSales(req, res, next) {
   try {
     ok(res, await commerceService.listFlashSales());

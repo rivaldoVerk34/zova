@@ -41,20 +41,26 @@ export async function create(organizerId, data) {
 }
 
 export async function join(id, userId, paymentMethod) {
-  const go = await groupOrdersRepo.findActiveById(id);
-  if (!go) throw new ValidationError('Tontine fermée ou expirée');
-  if (go.current_members >= go.target_members) throw new ValidationError('Tontine complète');
+  // On a besoin du montant par membre avant la transaction (juste pour le générer
+  // dans le message d'erreur si besoin) ; la vraie validation (statut, seuil,
+  // double-membre) se fait de façon atomique dans joinGroupOrderAtomic.
+  const preCheck = await groupOrdersRepo.findActiveById(id);
+  if (!preCheck) throw new ValidationError('Tontine fermée ou expirée');
 
   const ref = `TON-${Date.now()}-${Math.random().toString(36).substring(7).toUpperCase()}`;
 
-  await groupOrdersRepo.upsertMemberPaid(id, userId, go.amount_per_member, paymentMethod, ref);
-  const updated = await groupOrdersRepo.incrementMembersAndAmount(id, go.amount_per_member);
+  const result = await groupOrdersRepo.joinGroupOrderAtomic(id, userId, preCheck.amount_per_member, paymentMethod, ref);
+  if (!result.found) throw new ValidationError('Tontine fermée ou expirée');
+  if (result.full) throw new ValidationError('Tontine complète');
 
+  const go = result.groupOrder;
   return {
     ref,
-    status: updated.status,
-    currentMembers: updated.current_members,
-    amountCollected: updated.amount_collected,
-    message: updated.status === 'funded' ? '🎉 Tontine complète ! Commande passée.' : 'Paiement confirmé !',
+    status: go.status,
+    currentMembers: go.current_members,
+    amountCollected: go.amount_collected,
+    message: result.alreadyMember
+      ? 'Tu as déjà rejoint cette tontine.'
+      : go.status === 'funded' ? '🎉 Tontine complète ! Commande passée.' : 'Paiement confirmé !',
   };
 }

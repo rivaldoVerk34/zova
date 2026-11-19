@@ -86,6 +86,18 @@ export async function findStreamOwnedByUser(id, creatorId) {
   return { found: true, owned: rows[0].creator_id === creatorId, row: rows[0] };
 }
 
+// Vérifie qu'un live 'live' avec ce stream_key (canal Agora demandé) appartient
+// bien à creatorId — utilisé pour empêcher qu'un utilisateur obtienne un token
+// 'publisher' sur le canal de diffusion de quelqu'un d'autre.
+export async function findLiveByStreamKeyOwnedByUser(streamKey, creatorId) {
+  const { rows } = await db.query(
+    `SELECT id, creator_id FROM live_streams WHERE stream_key = $1 AND status = 'live'`,
+    [streamKey]
+  );
+  if (!rows[0]) return { found: false, owned: false };
+  return { found: true, owned: rows[0].creator_id === creatorId };
+}
+
 export async function endStream(id) {
   const { rows } = await db.query(`
     UPDATE live_streams

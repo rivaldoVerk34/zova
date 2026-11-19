@@ -2,6 +2,8 @@ import { Router }                 from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate }           from '../middleware/authenticate.js';
 import * as commerceController    from './commerce.controller.js';
+import { handleVisualSearch }     from './visualSearch.controller.js';
+import * as escrowQrController    from './escrowQr.controller.js';
 import { uploadImages } from './productImage.gateway.js';
 
 const router   = Router();
@@ -10,6 +12,9 @@ const validate = (req, res, next) => {
   if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
   next();
 };
+
+// ── RECHERCHE VISUELLE IA ──────────────────────────────────────
+router.post('/visual-search', handleVisualSearch);
 
 // ── CATÉGORIES ────────────────────────────────────────────────
 router.get('/categories', commerceController.listCategories);
@@ -92,9 +97,18 @@ router.post('/orders', authenticate,
 
 router.get('/orders', authenticate, commerceController.listMyOrders);
 router.get('/orders/:id', authenticate, commerceController.getOrder);
+router.delete('/orders/:id', authenticate, commerceController.cancelOrder);
+router.post('/orders/:id/confirm-receipt', authenticate, commerceController.confirmReceipt);
+router.post('/orders/:id/dispute', authenticate, commerceController.fileDispute);
+router.post('/escrow/generate-qr', authenticate, commerceController.generateEscrowQr);
+router.post('/escrow/verify-scan', authenticate, commerceController.verifyEscrowQrScan);
 
 // ── FLASH SALES ───────────────────────────────────────────────
 router.get('/flash-sales', commerceController.listFlashSales);
 router.post('/flash-sales', authenticate, commerceController.createFlashSale);
+
+// ── SÉQUESTRE P2P QR CODE ──────────────────────────────────────
+router.post('/escrow/generate-qr', authenticate, escrowQrController.generateQr);
+router.post('/escrow/verify-scan', authenticate, escrowQrController.verifyScan);
 
 export default router;

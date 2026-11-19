@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/cart_provider.dart';
 import '../../../../core/providers/order_provider.dart';
@@ -124,6 +125,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
           onPressed: () => Navigator.pop(context),
+          tooltip: 'Retour',
         ),
       ),
       body: cartAsync.when(
@@ -275,7 +277,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 child: Column(children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('Total à payer', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 14)),
+                    Text('Total à payer', style: GoogleFonts.dmSans(color: ZovaColors.text2Dark, fontSize: 14)),
                     ShaderMask(
                       shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
                       child: Text(

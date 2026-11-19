@@ -12,7 +12,10 @@ const validate = (req, res, next) => {
   next();
 };
 
+import * as oneSwipeController  from './oneSwipePayment.controller.js';
+
 // ── MÉTHODES DE PAIEMENT ──────────────────────────────────────
+router.post('/one-swipe', authenticate, rateLimiter.payment, oneSwipeController.handleOneSwipeCheckout);
 router.get('/methods', authenticate, methodsController.listMethods);
 
 router.post('/methods/card', authenticate,
@@ -24,7 +27,7 @@ router.post('/methods/card', authenticate,
 router.post('/methods/mobile-money', authenticate,
   [
     body('mobileNumber').matches(/^\+[1-9]\d{6,14}$/).withMessage('Numéro format international: +22961234567'),
-    body('mobileProvider').isIn(['mtn', 'orange', 'wave', 'moov', 'airtel', 'mpesa']).withMessage('Opérateur invalide'),
+    body('mobileProvider').isIn(['mtn', 'orange', 'wave', 'moov', 'airtel', 'mpesa', 'celtiis']).withMessage('Opérateur invalide'),
   ],
   validate,
   methodsController.addMobileMoney
@@ -56,6 +59,6 @@ router.post('/wallet/withdraw', authenticate, rateLimiter.payment,
 // ── PIÈCES VIRTUELLES ─────────────────────────────────────────
 router.get('/coins/packages', methodsController.listCoinPackages);
 router.get('/coins/balance', authenticate, methodsController.getCoinBalance);
-router.post('/coins/buy', authenticate, rateLimiter.payment, methodsController.buyCoinsBlocked);
+router.post('/coins/buy', authenticate, rateLimiter.payment, methodsController.buyCoins);
 
 export default router;

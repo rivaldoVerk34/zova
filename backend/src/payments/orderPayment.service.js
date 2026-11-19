@@ -75,7 +75,20 @@ export async function handleFedapayWebhook(event) {
   if (!transactionId) return;
 
   const payment = await paymentRepo.findPaymentByReference(transactionId);
-  if (!payment) return;
+  if (!payment) {
+    // Vérifier s'il s'agit d'un achat de ZOVA Coins
+    const coinTxn = await paymentRepo.findCoinTransactionByReference(transactionId);
+    if (coinTxn) {
+      const realStatus = await verifyFedapayTransaction(transactionId);
+      const newStatus = FEDAPAY_STATUS_MAP[realStatus];
+      if (newStatus === 'approved') {
+        await paymentRepo.approveCoinPurchase(coinTxn, event, 'FedaPay Mobile Money');
+      } else if (newStatus) {
+        await paymentRepo.declineCoinPurchase(coinTxn.id, event);
+      }
+    }
+    return;
+  }
 
   const realStatus = await verifyFedapayTransaction(transactionId);
   const newStatus = FEDAPAY_STATUS_MAP[realStatus];
@@ -95,7 +108,20 @@ export async function handleCinetpayWebhook(body) {
   if (!cpm_trans_id) return;
 
   const payment = await paymentRepo.findPaymentByReference(cpm_trans_id);
-  if (!payment) return;
+
+  if (!payment) {
+    // Vérifier s'il s'agit d'un achat de ZOVA Coins via CinetPay
+    const coinTxn = await paymentRepo.findCoinTransactionByReference(cpm_trans_id);
+    if (coinTxn) {
+      const realStatus = await verifyCinetpayTransaction(cpm_trans_id);
+      if (realStatus === 'ACCEPTED') {
+        await paymentRepo.approveCoinPurchase(coinTxn, body, 'CinetPay');
+      } else if (realStatus === 'REFUSED') {
+        await paymentRepo.declineCoinPurchase(coinTxn.id, body);
+      }
+    }
+    return;
+  }
 
   const realStatus = await verifyCinetpayTransaction(cpm_trans_id);
 
@@ -119,7 +145,18 @@ export async function handleNowpaymentsWebhook(body) {
   if (!paymentId) return;
 
   const payment = await paymentRepo.findPaymentByReference(paymentId);
-  if (!payment) return;
+  if (!payment) {
+    // Vérifier s'il s'agit d'un achat de ZOVA Coins
+    const coinTxn = await paymentRepo.findCoinTransactionByReference(paymentId);
+    if (coinTxn) {
+      if (NOWPAYMENTS_APPROVED_STATUSES.includes(status)) {
+        await paymentRepo.approveCoinPurchase(coinTxn, body, 'NOWPayments Crypto');
+      } else if (NOWPAYMENTS_FAILED_STATUSES.includes(status)) {
+        await paymentRepo.declineCoinPurchase(coinTxn.id, body);
+      }
+    }
+    return;
+  }
 
   if (NOWPAYMENTS_APPROVED_STATUSES.includes(status)) {
     const order = await paymentRepo.findOrderById(payment.order_id);

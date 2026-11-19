@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate } from '../middleware/authenticate.js';
+import { rateLimiter } from '../middleware/rateLimiter.js';
 import { upload as uploadMiddleware } from './cloudinary.gateway.js';
 import * as videosController from './videos.controller.js';
 
@@ -12,7 +13,7 @@ const validate = (req, res, next) => {
   next();
 };
 
-router.post('/upload', authenticate, uploadMiddleware.single('video'), videosController.upload);
+router.post('/upload', authenticate, rateLimiter.upload, uploadMiddleware.single('video'), videosController.upload);
 
 router.patch('/:id/publish', authenticate,
   [
@@ -29,9 +30,11 @@ router.get('/trending', videosController.listTrending);
 router.get('/explore', videosController.listExplore);
 router.get('/hashtags/trending', videosController.listTrendingHashtags);
 router.get('/user/:username', videosController.listByUsername);
+router.get('/music/library', videosController.listMusicLibrary);
 
 router.get('/:id', videosController.getDetail);
 router.post('/:id/view', authenticate, videosController.recordView);
+router.post('/:id/watch-reward', authenticate, videosController.rewardWatch);
 router.delete('/:id', authenticate, videosController.remove);
 
 router.get('/:id/comments', videosController.listComments);

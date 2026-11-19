@@ -60,16 +60,9 @@ export async function getCoinBalance(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// Bloquée volontairement : cet endpoint créditait des pièces virtuelles sans
-// jamais appeler de passerelle de paiement réelle (bug de sécurité identifié
-// pendant le refactor). Reste désactivée tant qu'elle n'est pas branchée sur
-// FedaPay/CinetPay avec un vrai flux de paiement + webhook dédié.
-export async function buyCoinsBlocked(req, res) {
-  res.status(503).json({
-    success: false,
-    error: {
-      message: "L'achat de pièces n'est pas encore disponible. Cette fonctionnalité est en cours d'intégration avec un système de paiement réel.",
-      code: 'COIN_PURCHASE_NOT_READY',
-    },
-  });
+export async function buyCoins(req, res, next) {
+  try {
+    const result = await methodsService.buyCoins(req.user.id, req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) { next(err); }
 }

@@ -39,6 +39,9 @@ import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/messages/presentation/screens/messages_screen.dart';
 import '../../../models/order.dart';
 import '../../features/commerce/presentation/screens/checkout_screen.dart';
+import '../../features/discover/presentation/screens/wheel_reward_screen.dart';
+import '../../features/discover/presentation/screens/escrow_qr_scanner_screen.dart';
+import '../../features/admin/presentation/screens/admin_disputes_screen.dart';
 
 
 class _AuthNotifier extends ChangeNotifier {
@@ -87,6 +90,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/product/add', builder: (_, __) => const AddProductScreen()),
+      GoRoute(path: '/admin/disputes', builder: (_, __) => const AdminDisputesScreen()),
       GoRoute(path: '/product/:id', builder: (_, s) => ProductScreen(productId: s.pathParameters['id']!)),
       GoRoute(path: '/cart',          builder: (_, __) => const CartScreen()),
       GoRoute(path: '/orders',        builder: (_, __) => const OrdersScreen()),
@@ -112,6 +116,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/creator',       builder: (_, __) => const CreatorDashboardScreen()),
       GoRoute(path: '/settings',      builder: (_, __) => const SettingsScreen()),
       GoRoute(path: '/checkout', builder: (_, __) => const CheckoutScreen()),
+      GoRoute(path: '/rewards/wheel', builder: (_, __) => const WheelRewardScreen()),
+      GoRoute(path: '/escrow/qr',     builder: (_, __) => const EscrowQrScannerScreen()),
     ],
     errorBuilder: (context, state) => Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),

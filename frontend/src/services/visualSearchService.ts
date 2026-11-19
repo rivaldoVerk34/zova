@@ -1,4 +1,5 @@
 export interface VisualSearchResult {
+  id?: string;
   title: string;
   matchedSimilarity: number;
   originalPrice: number;
@@ -7,35 +8,40 @@ export interface VisualSearchResult {
   imageUrl: string;
   sellerName: string;
   badgeVerified: boolean;
+  categoryName?: string;
 }
 
 class VisualSearchService {
-  public async analyzeImageAndSearch(_imageName: string): Promise<VisualSearchResult[]> {
-    // Simulate AI Feature Extraction & Vector Similarity Lookup
-    await new Promise(resolve => setTimeout(resolve, 1200));
+  private get apiBase(): string {
+    // Configurable via VITE_API_URL en production
+    const env = typeof import.meta !== 'undefined' ? (import.meta as any).env : {};
+    return (env?.VITE_API_URL ?? 'http://localhost:3001') + '/api/v1';
+  }
 
-    return [
-      {
-        title: 'Casque ANC Studio Pro V3 (Équivalent Similaire)',
-        matchedSimilarity: 98.4,
-        originalPrice: 249.00,
-        zovaPrice: 169.00,
-        savingsPercent: 32,
-        imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&auto=format&fit=crop&q=80',
-        sellerName: 'TechStore Direct (Vérifié 📹)',
-        badgeVerified: true
-      },
-      {
-        title: 'Montre Chronographe Titane Édition Limitée',
-        matchedSimilarity: 94.1,
-        originalPrice: 1450.00,
-        zovaPrice: 1100.00,
-        savingsPercent: 24,
-        imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=80',
-        sellerName: 'Horlogerie Luxe Afrique',
-        badgeVerified: true
+  public async analyzeImageAndSearch(imageName: string): Promise<VisualSearchResult[]> {
+    try {
+      const response = await fetch(`${this.apiBase}/commerce/visual-search`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          imageName,
+          query: imageName,
+          limit: 10,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: Impossible d'effectuer la recherche visuelle`);
       }
-    ];
+
+      const json = await response.json();
+      return json.data || [];
+    } catch (error) {
+      console.warn('⚠️ Échec de la recherche visuelle réseau, repli sur données minimales:', error);
+      return [];
+    }
   }
 }
 

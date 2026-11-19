@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 
@@ -67,6 +69,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> with SingleTicker
       backgroundColor: const Color(0xFF06060E),
       body: SafeArea(child: Column(children: [
         _buildHeader(),
+        _buildQuickFeatures(),
+        const SizedBox(height: 10),
         _buildCategories(),
         const SizedBox(height: 12),
         Expanded(child: _query.isNotEmpty ? _buildSearch() : _buildGrid()),
@@ -87,13 +91,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> with SingleTicker
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.red.withOpacity(0.3)),
+            gradient: LinearGradient(colors: [ZovaColors.secondary.withOpacity(0.15), ZovaColors.primary.withOpacity(0.15)]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: ZovaColors.secondary.withOpacity(0.35)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle)),
+            Icon(Icons.trending_up_rounded, color: ZovaColors.secondary, size: 13),
             const SizedBox(width: 5),
-            const Text('Tendances', style: TextStyle(color: Colors.red, fontSize: 11, fontWeight: FontWeight.w700)),
+            Text('Tendances', style: GoogleFonts.dmSans(color: ZovaColors.secondary, fontSize: 11, fontWeight: FontWeight.w700)),
           ]),
         ),
       ]),
@@ -117,10 +122,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> with SingleTicker
           Expanded(child: TextField(
             controller: _searchCtrl, focusNode: _searchFocus,
             onChanged: (v) => setState(() { _query = v; if (v.isNotEmpty) _activeTag = ''; }),
-            style: const TextStyle(color: Colors.white, fontSize: 15),
+            style: GoogleFonts.dmSans(color: Colors.white, fontSize: 15),
             decoration: InputDecoration(
               hintText: 'Rechercher vidéos, créateurs...',
-              hintStyle: TextStyle(color: ZovaColors.text3Dark, fontSize: 14),
+              hintStyle: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 14),
               border: InputBorder.none, contentPadding: EdgeInsets.zero,
             ),
           )),
@@ -133,6 +138,52 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> with SingleTicker
       ),
     ]),
   );
+
+  Widget _buildQuickFeatures() {
+    // Chaque feature reprend une couleur de la palette ZOVA (secondary/accent/primary)
+    // plutôt que des teintes Material génériques — cohérent avec le reste de l'app.
+    final features = [
+      {'icon': Icons.favorite_rounded, 'label': 'Dons', 'route': '/charities', 'color': ZovaColors.secondary},
+      {'icon': Icons.groups_rounded, 'label': 'Ambassadeur', 'route': '/ambassador', 'color': ZovaColors.accent},
+      {'icon': Icons.savings_rounded, 'label': 'Tontine', 'route': '/tontines', 'color': ZovaColors.primary},
+    ];
+
+    return SizedBox(
+      height: 72,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        itemCount: features.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        itemBuilder: (_, i) {
+          final f = features[i];
+          final color = f['color'] as Color;
+          return GestureDetector(
+            onTap: () => context.push(f['route'] as String),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48, height: 48,
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: color.withOpacity(0.35)),
+                  ),
+                  child: Icon(f['icon'] as IconData, color: color, size: 22),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  f['label'] as String,
+                  style: GoogleFonts.dmSans(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Widget _buildCategories() => SizedBox(
     height: 38,
@@ -159,7 +210,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> with SingleTicker
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(cat['icon'] as String, style: const TextStyle(fontSize: 14)),
               const SizedBox(width: 6),
-              Text(cat['label'] as String, style: TextStyle(
+              Text(cat['label'] as String, style: GoogleFonts.dmSans(
                 color: active ? Colors.white : ZovaColors.text2Dark,
                 fontSize: 13, fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
             ]),
@@ -424,9 +475,9 @@ class _VideoCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 12,
+                  Text(title, style: GoogleFonts.dmSans(color: Colors.white, fontSize: 12,
                     fontWeight: FontWeight.w700, height: 1.3,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 4)]),
+                    shadows: const [Shadow(color: Colors.black, blurRadius: 4)]),
                     maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 6),
                   Row(children: [
@@ -438,7 +489,7 @@ class _VideoCard extends StatelessWidget {
                     const SizedBox(width: 5),
                     Expanded(child: Row(children: [
                       Flexible(child: Text('@$creator',
-                        style: TextStyle(color: ZovaColors.text2Dark, fontSize: 10),
+                        style: GoogleFonts.dmSans(color: ZovaColors.text2Dark, fontSize: 10),
                         overflow: TextOverflow.ellipsis)),
                       if (verified) ...[
                         const SizedBox(width: 3),

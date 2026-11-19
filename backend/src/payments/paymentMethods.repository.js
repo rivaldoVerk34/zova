@@ -94,8 +94,23 @@ export async function findMethodById(id, userId) {
   return rows[0] || null;
 }
 
+// Verrou de ligne + revérification du solde À L'INTÉRIEUR de la transaction :
+// la vérification faite plus haut dans le service (avant l'appel) est juste un
+// premier filtre pour l'UX, elle ne protège PAS contre deux retraits simultanés.
+// Seule cette revérification sous verrou empêche un solde de passer en négatif.
 export async function processWithdrawal(userId, walletId, amount, currencyCode, method) {
   return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT available_balance FROM creator_wallets WHERE user_id = $1 FOR UPDATE`,
+      [userId]
+    );
+    if (!rows[0] || parseFloat(rows[0].available_balance) < parseFloat(amount)) {
+      const err = new Error('Solde insuffisant');
+      err.status = 402;
+      err.code = 'INSUFFICIENT_BALANCE';
+      throw err;
+    }
+
     await trx.query(
       `UPDATE creator_wallets SET available_balance = available_balance - $1, total_withdrawn = total_withdrawn + $1, updated_at = NOW() WHERE user_id = $2`,
       [amount, userId]
@@ -131,4 +146,37 @@ export async function findCoinBalance(userId) {
     [userId]
   );
   return rows[0] || { balance: 0, total_purchased: 0, total_spent: 0 };
+}
+
+export async function findCoinPackageById(id) {
+  const { rows } = await db.query(
+    `SELECT * FROM coin_packages WHERE id = $1 AND is_active = TRUE`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+export async function findUserContact(userId) {
+  const { rows } = await db.query(
+    `SELECT display_name, email, phone_number FROM users WHERE id = $1`,
+    [userId]
+  );
+  return rows[0] || null;
+}
+
+export async function insertCoinTransaction({ userId, reference, amount, currencyCode, gatewayName, metadata }) {
+  const { rows } = await db.query(`
+    INSERT INTO transactions 
+    (user_id, reference_number, type, amount, currency_code, status, gateway_name, gateway_response)
+    VALUES ($1, $2, 'coin_purchase', $3, $4, 'pending', $5, $6)
+    RETURNING *
+  `, [
+    userId,
+    reference,
+    amount,
+    currencyCode,
+    gatewayName,
+    JSON.stringify(metadata),
+  ]);
+  return rows[0];
 }

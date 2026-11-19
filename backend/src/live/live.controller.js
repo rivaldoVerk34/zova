@@ -57,6 +57,19 @@ export async function getAgoraToken(req, res, next) {
     const { channel, uid = 0, role = 'publisher' } = req.query;
     if (!channel) return res.status(400).json({ success: false, error: { message: 'channel requis' } });
 
+    // Un rôle 'publisher' donne le droit de diffuser sur ce canal Agora : on vérifie
+    // que l'utilisateur est bien le créateur du live correspondant AVANT de délivrer
+    // le token, pour empêcher qu'un tiers détourne la diffusion d'un autre live.
+    if (role === 'publisher') {
+      const ownership = await liveService.verifyStreamOwnership(channel, req.user.id);
+      if (!ownership.found) {
+        return res.status(404).json({ success: false, error: { message: 'Live introuvable ou terminé', code: 'LIVE_NOT_FOUND' } });
+      }
+      if (!ownership.owned) {
+        return res.status(403).json({ success: false, error: { message: 'Non autorisé à diffuser sur ce canal', code: 'NOT_STREAM_OWNER' } });
+      }
+    }
+
     const appId = process.env.AGORA_APP_ID;
     const appCert = process.env.AGORA_APP_CERTIFICATE;
     const expireTime = 3600;

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { db } from '../config/database.js';
 import { redis } from '../config/redis.js';
 
@@ -253,6 +254,345 @@ export async function findOrderById(orderId, userId) {
     GROUP BY o.id
   `, [orderId, userId]);
   return rows[0] || null;
+}
+
+// Libère les fonds en escrow d'une commande vers le vendeur — appelé quand
+// l'acheteur confirme avoir reçu sa commande. Verrou de ligne sur le hold pour
+// empêcher une double-libération en cas de double-clic/requête concurrente.
+// Holds en attente depuis plus de 7 jours : éligibles à la libération automatique
+// (l'acheteur n'a ni confirmé ni contesté dans le délai imparti).
+// Signale un litige : passe le hold de 'held' à 'disputed'. Bloque de fait la
+// confirmation manuelle ET l'auto-release (le worker ne cible que status='held').
+export async function fileDispute(orderId, buyerId, reason) {
+  return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT * FROM escrow_holds WHERE order_id = $1 AND buyer_id = $2 FOR UPDATE`,
+      [orderId, buyerId]
+    );
+    const hold = rows[0];
+    if (!hold) return { found: false };
+    if (hold.status !== 'held') return { found: true, filed: false, status: hold.status };
+
+    await trx.query(`UPDATE escrow_holds SET status = 'disputed' WHERE id = $1`, [hold.id]);
+    await trx.query(
+      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'disputed', $2)`,
+      [orderId, `Litige signalé par l'acheteur : ${reason}`]
+    );
+    await trx.query(`
+      INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
+      VALUES ($1,$1,'order_update',$2,'order','Litige signalé',$3)
+    `, [hold.seller_id, orderId, `Un litige a été ouvert sur une commande : ${reason}`]);
+
+    return { found: true, filed: true };
+  });
+}
+
+export async function findDisputedHolds() {
+  const { rows } = await db.query(`
+    SELECT eh.*, o.order_number, o.total_amount
+    FROM escrow_holds eh
+    JOIN orders o ON o.id = eh.order_id
+    WHERE eh.status = 'disputed'
+    ORDER BY eh.updated_at ASC
+  `);
+  return rows;
+}
+
+// Résolution admin : 'refund' passe le hold en 'refunded' (rien crédité au vendeur,
+// remboursement effectif hors-système pour l'instant) ; 'release' repasse en 'held'
+// pour laisser le cycle normal (confirmation ou auto-release) reprendre son cours.
+export async function resolveDispute(holdId, decision, adminId) {
+  return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT * FROM escrow_holds WHERE id = $1 AND status = 'disputed' FOR UPDATE`,
+      [holdId]
+    );
+    const hold = rows[0];
+    if (!hold) return { found: false };
+
+    if (decision === 'refund') {
+      await trx.query(`UPDATE escrow_holds SET status = 'refunded' WHERE id = $1`, [hold.id]);
+      await trx.query(`UPDATE orders SET status = 'refunded' WHERE id = $1`, [hold.order_id]);
+      await trx.query(
+        `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'refunded', 'Litige résolu : remboursement validé par un admin')`,
+        [hold.order_id]
+      );
+      await trx.query(`
+        INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
+        VALUES ($1,$1,'order_update',$2,'order','Litige résolu : remboursement',$3)
+      `, [hold.buyer_id, hold.order_id, 'Ton litige a été validé, le remboursement est en cours de traitement.']);
+    } else {
+      await trx.query(`UPDATE escrow_holds SET status = 'released', released_at = NOW(), updated_at = NOW() WHERE id = $1`, [hold.id]);
+      await trx.query(`UPDATE orders SET status = 'completed', updated_at = NOW() WHERE id = $1`, [hold.order_id]);
+      await trx.query(
+        `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'completed', 'Litige résolu : libération des fonds au vendeur validée par l''administrateur')`,
+        [hold.order_id]
+      );
+
+      const totalAmount = parseFloat(hold.amount);
+      const PLATFORM_FEE_RATE = 0.05;
+      const platformFee = Math.round(totalAmount * PLATFORM_FEE_RATE * 100) / 100;
+      const sellerPayout = Math.max(0, totalAmount - platformFee);
+
+      await trx.query(
+        `INSERT INTO wallet_balances (user_id, balance, currency, updated_at)
+         VALUES ($1, $2, 'XOF', NOW())
+         ON CONFLICT (user_id, currency) DO UPDATE
+         SET balance = wallet_balances.balance + EXCLUDED.balance, updated_at = NOW()`,
+        [hold.seller_id, sellerPayout]
+      );
+
+      // Références uniques JS — jamais interpolées en SQL brut
+      const commRef = `COMM-DISPUTE-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const payRef  = `PAYOUT-DISPUTE-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+      await trx.query(
+        `INSERT INTO transactions (user_id, order_id, reference_number, type, amount, currency_code, status, gateway_name)
+         VALUES ($1, $2, $3, 'platform_fee', $4, 'XOF', 'completed', 'dispute_arbitration_fee')`,
+        [hold.seller_id, hold.order_id, commRef, platformFee]
+      );
+
+      await trx.query(
+        `INSERT INTO transactions (user_id, order_id, reference_number, type, amount, currency_code, status, gateway_name)
+         VALUES ($1, $2, $3, 'escrow_release', $4, 'XOF', 'completed', 'dispute_seller_payout')`,
+        [hold.seller_id, hold.order_id, payRef, sellerPayout]
+      );
+
+      // Enregistrement revenu plateforme (audit comptable)
+      await trx.query(
+        `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+         VALUES ('escrow_commission', $1, $2, 'XOF', $3)`,
+        [hold.order_id, platformFee, JSON.stringify({ reason: 'dispute_resolution', rate: 0.05 })]
+      );
+
+      await trx.query(`
+        INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
+        VALUES ($1,$1,'sale',$2,'order','Litige résolu : Fonds débloqués ! 💰',$3)
+      `, [hold.seller_id, hold.order_id, `Le litige a été tranché en votre faveur. ${sellerPayout} FCFA ont été crédités à votre solde (commission 5%: ${platformFee} FCFA).`]);
+    }
+
+    return { found: true, decision };
+  });
+}
+
+// Génère un jeton QR opaque à usage unique, expirant dans 15 minutes — pensé pour
+// une remise en main propre immédiate, pas pour rester valide indéfiniment.
+// Seul le vendeur propriétaire du hold peut générer un QR pour celui-ci.
+export async function generateEscrowQrToken(holdId, sellerId) {
+  const { rows } = await db.query(
+    `SELECT id FROM escrow_holds WHERE id = $1 AND seller_id = $2 AND status = 'held'`,
+    [holdId, sellerId]
+  );
+  if (!rows[0]) return { found: false };
+
+  const token = `ZOVA-ESCROW-${crypto.randomUUID().replace(/-/g, '')}`;
+  await db.query(
+    `UPDATE escrow_holds SET qr_token = $1, qr_token_expires_at = NOW() + INTERVAL '15 minutes' WHERE id = $2`,
+    [token, holdId]
+  );
+  return { found: true, token };
+}
+
+// Vérifie le jeton (existe, non expiré, hold toujours 'held'), confirme que le
+// SCANNEUR est bien l'acheteur du hold (pas juste quelqu'un ayant vu le QR),
+// puis libère les fonds — jeton consommé (mis à NULL) dans la même transaction.
+export async function verifyAndReleaseQrToken(qrToken, buyerId) {
+  return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT * FROM escrow_holds WHERE qr_token = $1 FOR UPDATE`,
+      [qrToken]
+    );
+    const hold = rows[0];
+    if (!hold) return { found: false };
+    if (hold.status !== 'held') return { found: true, released: false, reason: 'ALREADY_RESOLVED' };
+    if (!hold.qr_token_expires_at || new Date(hold.qr_token_expires_at) < new Date()) {
+      return { found: true, released: false, reason: 'EXPIRED' };
+    }
+    if (hold.buyer_id !== buyerId) {
+      return { found: true, released: false, reason: 'NOT_BUYER' };
+    }
+
+    await trx.query(
+      `UPDATE escrow_holds SET status = 'released', released_at = NOW(), qr_token = NULL, qr_token_expires_at = NULL WHERE id = $1`,
+      [hold.id]
+    );
+    await trx.query(`
+      INSERT INTO creator_wallets (user_id, pending_balance, total_earned)
+      VALUES ($1, $2, $2)
+      ON CONFLICT (user_id) DO UPDATE SET
+        pending_balance = creator_wallets.pending_balance + $2,
+        total_earned    = creator_wallets.total_earned + $2,
+        updated_at      = NOW()
+    `, [hold.seller_id, hold.amount]);
+    await trx.query(`UPDATE orders SET status = 'delivered' WHERE id = $1`, [hold.order_id]);
+    await trx.query(
+      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'delivered', 'Remise en main propre confirmée via QR Code')`,
+      [hold.order_id]
+    );
+
+    return { found: true, released: true, amount: hold.amount };
+  });
+}
+
+export async function findExpiredEscrowHolds() {
+  const { rows } = await db.query(`
+    SELECT id, order_id, seller_id, buyer_id, amount
+    FROM escrow_holds
+    WHERE status = 'held' AND created_at < NOW() - INTERVAL '7 days'
+  `);
+  return rows;
+}
+
+// Libération déclenchée par le système (worker), pas par l'acheteur — même logique
+// que releaseEscrow mais sans vérification buyer_id puisqu'il n'y a pas de requête HTTP.
+export async function releaseEscrowSystem(holdId) {
+  return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT * FROM escrow_holds WHERE id = $1 AND status = 'held' FOR UPDATE`,
+      [holdId]
+    );
+    const hold = rows[0];
+    if (!hold) return { released: false };
+
+    const totalAmount = parseFloat(hold.amount);
+    const PLATFORM_FEE_RATE = 0.05;
+    const platformFee = Math.round(totalAmount * PLATFORM_FEE_RATE * 100) / 100;
+    const sellerPayout = Math.max(0, totalAmount - platformFee);
+
+    await trx.query(
+      `UPDATE escrow_holds SET status = 'released', released_at = NOW() WHERE id = $1`,
+      [hold.id]
+    );
+
+    // Créditer le solde DISPONIBLE du vendeur dans creator_wallets
+    await trx.query(`
+      INSERT INTO creator_wallets (user_id, available_balance, total_earned)
+      VALUES ($1, $2, $2)
+      ON CONFLICT (user_id) DO UPDATE SET
+        available_balance = creator_wallets.available_balance + $2,
+        total_earned      = creator_wallets.total_earned + $2,
+        updated_at        = NOW()
+    `, [hold.seller_id, sellerPayout]);
+
+    // Créditer aussi wallet_balances (XOF) — ON CONFLICT sur (user_id, currency)
+    await trx.query(`
+      INSERT INTO wallet_balances (user_id, balance, currency, updated_at)
+      VALUES ($1, $2, 'XOF', NOW())
+      ON CONFLICT (user_id, currency) DO UPDATE
+      SET balance = wallet_balances.balance + EXCLUDED.balance, updated_at = NOW()
+    `, [hold.seller_id, sellerPayout]);
+
+    // Références uniques JS — jamais interpolées en SQL brut
+    const autoCommRef  = `COMM-AUTO-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const autoPayRef   = `PAYOUT-AUTO-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    // Enregistrer commission plateforme
+    await trx.query(
+      `INSERT INTO transactions (user_id, order_id, reference_number, type, amount, currency_code, status, gateway_name)
+       VALUES ($1, $2, $3, 'platform_fee', $4, 'XOF', 'completed', 'escrow_auto_release_commission')`,
+      [hold.seller_id, hold.order_id, autoCommRef, platformFee]
+    );
+
+    // Enregistrer déblocage vendeur
+    await trx.query(
+      `INSERT INTO transactions (user_id, order_id, reference_number, type, amount, currency_code, status, gateway_name)
+       VALUES ($1, $2, $3, 'escrow_release', $4, 'XOF', 'completed', 'escrow_auto_release')`,
+      [hold.seller_id, hold.order_id, autoPayRef, sellerPayout]
+    );
+
+    // Enregistrement revenu plateforme (audit comptable)
+    await trx.query(
+      `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+       VALUES ('escrow_commission', $1, $2, 'XOF', $3)`,
+      [hold.order_id, platformFee, JSON.stringify({ reason: 'auto_release_7d', rate: 0.05 })]
+    );
+
+    await trx.query(`UPDATE orders SET status = 'delivered' WHERE id = $1`, [hold.order_id]);
+    await trx.query(
+      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'delivered', 'Libération automatique après 7 jours sans litige (Commission 5% prélevée)')`,
+      [hold.order_id]
+    );
+
+    await trx.query(`
+      INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
+      VALUES ($1,$1,'order_update',$2,'order','Fonds libérés 🎉',$3)
+    `, [hold.seller_id, hold.order_id, `Le paiement de ${sellerPayout} a été libéré automatiquement vers votre solde disponible (Commission plateforme 5%: ${platformFee}).`]);
+
+    return { released: true };
+  });
+}
+
+export async function releaseEscrow(orderId, buyerId) {
+  return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT * FROM escrow_holds WHERE order_id = $1 AND buyer_id = $2 FOR UPDATE`,
+      [orderId, buyerId]
+    );
+    const hold = rows[0];
+    if (!hold) return { found: false };
+    if (hold.status !== 'held') return { found: true, released: false, status: hold.status };
+
+    await trx.query(
+      `UPDATE escrow_holds SET status = 'released', released_at = NOW() WHERE id = $1`,
+      [hold.id]
+    );
+
+    await trx.query(`
+      INSERT INTO creator_wallets (user_id, pending_balance, total_earned)
+      VALUES ($1, $2, $2)
+      ON CONFLICT (user_id) DO UPDATE SET
+        pending_balance = creator_wallets.pending_balance + $2,
+        total_earned    = creator_wallets.total_earned + $2,
+        updated_at      = NOW()
+    `, [hold.seller_id, hold.amount]);
+
+    await trx.query(`UPDATE orders SET status = 'delivered' WHERE id = $1`, [orderId]);
+    await trx.query(
+      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'delivered', 'Réception confirmée par l''acheteur — fonds libérés')`,
+      [orderId]
+    );
+
+    await trx.query(`
+      INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
+      VALUES ($1,$1,'order_update',$2,'order','Fonds libérés 🎉',$3)
+    `, [hold.seller_id, orderId, `Le paiement de ${hold.amount} a été libéré vers ton portefeuille.`]);
+
+    return { found: true, released: true, amount: hold.amount };
+  });
+}
+
+// Annule une commande 'pending' appartenant à l'acheteur, remet le stock des
+// variantes concernées. Verrou de ligne pour éviter une annulation concurrente
+// avec un changement de statut ailleurs (ex: paiement qui vient d'être approuvé).
+export async function cancelOrder(orderId, buyerId) {
+  return db.transaction(async (trx) => {
+    const { rows } = await trx.query(
+      `SELECT id, status FROM orders WHERE id = $1 AND buyer_id = $2 FOR UPDATE`,
+      [orderId, buyerId]
+    );
+    const order = rows[0];
+    if (!order) return { found: false };
+    if (order.status !== 'pending') return { found: true, cancellable: false };
+
+    const items = await trx.query(
+      `SELECT variant_id, quantity FROM order_items WHERE order_id = $1 AND variant_id IS NOT NULL`,
+      [orderId]
+    );
+    for (const item of items.rows) {
+      await trx.query(
+        `UPDATE product_variants SET stock_quantity = stock_quantity + $1 WHERE id = $2`,
+        [item.quantity, item.variant_id]
+      );
+    }
+
+    await trx.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [orderId]);
+    await trx.query(
+      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'cancelled', 'Annulée par l''acheteur')`,
+      [orderId]
+    );
+
+    return { found: true, cancellable: true };
+  });
 }
 
 export async function findActiveCoupon(code) {

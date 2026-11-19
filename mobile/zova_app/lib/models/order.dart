@@ -135,5 +135,7 @@ class Order {
   }
 
   bool get canBeCancelled => status == 'pending';
+  // Statuts où les fonds sont encore en escrow : l'acheteur peut confirmer réception.
+  bool get canConfirmReceipt => ['paid', 'processing', 'shipped'].contains(status);
   bool get isActive => !['cancelled', 'refunded', 'delivered'].contains(status);
 }

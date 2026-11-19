@@ -25,6 +25,8 @@ export async function register(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const isMobileClient = (req) => req.get('X-Client-Platform') === 'mobile';
+
 export async function login(req, res, next) {
   try {
     const result = await authService.login({ ...req.body, deviceInfo: device(req) });
@@ -34,7 +36,9 @@ export async function login(req, res, next) {
       data: {
         user:         result.user,
         accessToken:  result.accessToken,
-        refreshToken: result.refreshToken,
+        // Le refresh token ne part en JSON que pour mobile/iOS (pas de cookie natif exploitable).
+        // Le web s'appuie uniquement sur le cookie httpOnly — sinon une XSS pourrait le voler.
+        refreshToken: isMobileClient(req) ? result.refreshToken : undefined,
         expiresIn:    result.expiresIn,
       },
     });
@@ -48,7 +52,14 @@ export async function refresh(req, res, next) {
 
     const result = await authService.refreshTokens({ refreshToken });
     res.cookie('zova_refresh', result.refreshToken, REFRESH_COOKIE_OPTS);
-    res.json({ success: true, data: { accessToken: result.accessToken, expiresIn: result.expiresIn } });
+    res.json({
+      success: true,
+      data: {
+        accessToken:  result.accessToken,
+        refreshToken: isMobileClient(req) ? result.refreshToken : undefined,
+        expiresIn:    result.expiresIn,
+      },
+    });
   } catch (err) { next(err); }
 }
 

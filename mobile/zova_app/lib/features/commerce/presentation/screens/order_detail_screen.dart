@@ -48,6 +48,12 @@ class OrderDetailScreen extends ConsumerWidget {
               _TimelineCard(history: order.history),
               const SizedBox(height: 16),
               _TotalCard(order: order),
+              if (order.canConfirmReceipt) ...[
+                const SizedBox(height: 16),
+                _ConfirmReceiptButton(orderId: order.id),
+                const SizedBox(height: 10),
+                _DisputeButton(orderId: order.id),
+              ],
               if (order.canBeCancelled) ...[
                 const SizedBox(height: 16),
                 _CancelButton(orderId: order.id),
@@ -246,6 +252,136 @@ class _TotalCard extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20, fontFamily: 'Syne')),
         ),
       ]),
+    );
+  }
+}
+
+// ── Confirm Receipt Button ───────────────────────────────────────
+class _ConfirmReceiptButton extends ConsumerWidget {
+  final String orderId;
+  const _ConfirmReceiptButton({required this.orderId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GestureDetector(
+      onTap: () async {
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF0E0E18),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text('Confirmer la réception ?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            content: Text('Le paiement sera libéré au vendeur. Cette action est irréversible.', style: TextStyle(color: ZovaColors.text2Dark)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false),
+                child: Text('Annuler', style: TextStyle(color: ZovaColors.text2Dark))),
+              GestureDetector(
+                onTap: () => Navigator.pop(ctx, true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(10)),
+                  child: const Text('Oui, confirmer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirm == true && context.mounted) {
+          await ref.read(ordersProvider.notifier).confirmReceipt(orderId);
+          if (context.mounted) Navigator.pop(context);
+        }
+      },
+      child: Container(
+        width: double.infinity, padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: ZovaColors.gradientPrimary,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Center(child: Text('Confirmer la réception',
+          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700))),
+      ),
+    );
+  }
+}
+
+
+// ── Dispute Button ────────────────────────────────────────────
+class _DisputeButton extends ConsumerStatefulWidget {
+  final String orderId;
+  const _DisputeButton({required this.orderId});
+
+  @override
+  ConsumerState<_DisputeButton> createState() => _DisputeButtonState();
+}
+
+class _DisputeButtonState extends ConsumerState<_DisputeButton> {
+  final _reasonCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () async {
+        _reasonCtrl.clear();
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF0E0E18),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text('Signaler un litige', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Explique le problème rencontré avec cette commande.', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 13)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _reasonCtrl,
+                maxLines: 3,
+                maxLength: 500,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Ex : produit non reçu, article différent de la description...',
+                  hintStyle: TextStyle(color: ZovaColors.text3Dark, fontSize: 13),
+                  filled: true, fillColor: const Color(0xFF131320),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false),
+                child: Text('Annuler', style: TextStyle(color: ZovaColors.text2Dark))),
+              GestureDetector(
+                onTap: () {
+                  if (_reasonCtrl.text.trim().isEmpty) return;
+                  Navigator.pop(ctx, true);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(color: ZovaColors.error, borderRadius: BorderRadius.circular(10)),
+                  child: const Text('Signaler', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true && context.mounted) {
+          await ref.read(ordersProvider.notifier).fileDispute(widget.orderId, _reasonCtrl.text.trim());
+          if (context.mounted) Navigator.pop(context);
+        }
+      },
+      child: Container(
+        width: double.infinity, padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: ZovaColors.error.withOpacity(0.4)),
+        ),
+        child: Center(child: Text('Signaler un problème',
+          style: TextStyle(color: ZovaColors.error.withOpacity(0.9), fontSize: 14, fontWeight: FontWeight.w600))),
+      ),
     );
   }
 }

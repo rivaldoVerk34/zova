@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/theme/app_theme.dart';
 
 const _maxDuration = Duration(seconds: 60);
@@ -30,6 +31,22 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
 
   Future<void> _setup() async {
     try {
+      // Demande explicite AVANT tout accès caméra/micro — message clair si refusé,
+      // au lieu de laisser le plugin caméra échouer silencieusement ou de façon opaque.
+      final camStatus = await Permission.camera.request();
+      final micStatus = await Permission.microphone.request();
+
+      if (!camStatus.isGranted || !micStatus.isGranted) {
+        final permanentlyDenied = camStatus.isPermanentlyDenied || micStatus.isPermanentlyDenied;
+        setState(() {
+          _error = permanentlyDenied
+              ? 'Accès caméra/micro refusé. Active-le dans les réglages du téléphone pour filmer.'
+              : 'Accès caméra/micro requis pour filmer une vidéo.';
+          _initializing = false;
+        });
+        return;
+      }
+
       _cameras = await availableCameras();
       if (_cameras.isEmpty) {
         setState(() { _error = 'Aucune caméra disponible'; _initializing = false; });
@@ -102,7 +119,9 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
       final file = await _controller!.stopVideoRecording();
       if (mounted) {
         setState(() => _recording = false);
-        Navigator.of(context).pop(file.path);
+        // On renvoie le XFile complet (pas juste .path) pour garder le mimeType —
+        // indispensable sur le web où .path est une URL blob sans extension exploitable.
+        Navigator.of(context).pop(file);
       }
     } catch (e) {
       if (mounted) setState(() { _recording = false; _error = 'Erreur arrêt enregistrement: $e'; });
@@ -162,6 +181,7 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
               _CircleIconButton(
                 icon: Icons.close_rounded,
                 onTap: _recording ? null : () => Navigator.of(context).pop(),
+                label: 'Fermer la caméra',
               ),
               if (_recording)
                 Container(
@@ -175,6 +195,7 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
               _CircleIconButton(
                 icon: _flashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
                 onTap: _recording ? null : _toggleFlash,
+                label: _flashOn ? 'Désactiver le flash' : 'Activer le flash',
               ),
             ],
           ),
@@ -195,6 +216,7 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
               _CircleIconButton(
                 icon: Icons.cameraswitch_rounded,
                 onTap: _recording ? null : _switchCamera,
+                label: 'Changer de caméra',
               ),
             ],
           ),
@@ -207,17 +229,23 @@ class _CameraRecordScreenState extends State<CameraRecordScreen> {
 class _CircleIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
-  const _CircleIconButton({required this.icon, required this.onTap});
+  final String label;
+  const _CircleIconButton({required this.icon, required this.onTap, required this.label});
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44, height: 44,
-        decoration: BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
-        child: Icon(icon, color: enabled ? Colors.white : Colors.white30, size: 22),
+    return Semantics(
+      button: true,
+      label: label,
+      enabled: enabled,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
+          child: Icon(icon, color: enabled ? Colors.white : Colors.white30, size: 22),
+        ),
       ),
     );
   }

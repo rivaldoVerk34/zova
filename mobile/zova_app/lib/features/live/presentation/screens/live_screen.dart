@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import '../../../../core/providers/auth_provider.dart';
@@ -51,14 +52,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> with TickerProviderStat
             AnimatedBuilder(animation: _pulseCtrl, builder: (_, __) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.15 + _pulseCtrl.value * 0.1),
+                color: ZovaColors.secondary.withOpacity(0.15 + _pulseCtrl.value * 0.1),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.red.withOpacity(0.4)),
+                border: Border.all(color: ZovaColors.secondary.withOpacity(0.4)),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle)),
+                Container(width: 6, height: 6, decoration: const BoxDecoration(color: ZovaColors.secondary, shape: BoxShape.circle)),
                 const SizedBox(width: 5),
-                const Text('EN DIRECT', style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                Text('EN DIRECT', style: GoogleFonts.dmSans(color: ZovaColors.secondary, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1)),
               ]),
             )),
             const Spacer(),
@@ -211,14 +212,14 @@ class _LiveCardState extends State<_LiveCard> with SingleTickerProviderStateMixi
               AnimatedBuilder(animation: _pulse, builder: (_, __) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.85 + _pulse.value * 0.1),
+                  gradient: ZovaColors.gradientPrimary,
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: Colors.red.withOpacity(0.4 + _pulse.value * 0.2), blurRadius: 12)],
+                  boxShadow: [BoxShadow(color: ZovaColors.primary.withOpacity(0.4 + _pulse.value * 0.2), blurRadius: 12)],
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
                   const SizedBox(width: 5),
-                  const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  Text('LIVE', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
                 ]),
               )),
               const SizedBox(width: 8),
@@ -418,11 +419,11 @@ class _BroadcastScreenState extends ConsumerState<_BroadcastScreen> {
           child: Row(children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(8)),
               child: Row(children: [
                 Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
                 const SizedBox(width: 6),
-                Text('LIVE $_dur', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                Text('LIVE $_dur', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
               ]),
             ),
             const SizedBox(width: 10),
@@ -570,8 +571,8 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('@${widget.live['creator'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
               Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(4)),
-                child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700))),
+                decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, borderRadius: BorderRadius.circular(4)),
+                child: Text('LIVE', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700))),
             ]),
             const Spacer(),
             GestureDetector(onTap: () => Navigator.pop(context),
@@ -593,9 +594,17 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
                   ])),
                 ))).toList())),
 
+        // Gift animation overlay
+        if (_giftAnim != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: _GiftOverlay(gift: _giftAnim!, onDone: () { if (mounted) setState(() => _giftAnim = null); }),
+            ),
+          ),
+
         Positioned(bottom: 0, left: 0, right: 0,
           child: Container(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 16),
+            padding: EdgeInsets.fromLTRB(12, 10, 12, MediaQuery.of(context).padding.bottom + 12),
             color: Colors.black87,
             child: Row(children: [
               Expanded(child: TextField(controller: _chatCtrl,
@@ -606,7 +615,19 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                 onSubmitted: (_) => _sendMsg())),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              // Gift Button
+              GestureDetector(
+                onTap: () => _showGiftSheet(),
+                child: Container(width: 44, height: 44,
+                  decoration: BoxDecoration(
+                    gradient: ZovaColors.gradientAccent,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: ZovaColors.accent.withOpacity(0.4), blurRadius: 10)],
+                  ),
+                  child: const Icon(Icons.card_giftcard_rounded, color: Colors.black, size: 20)),
+              ),
+              const SizedBox(width: 6),
               GestureDetector(onTap: _sendMsg, child: Container(width: 44, height: 44,
                 decoration: const BoxDecoration(gradient: ZovaColors.gradientPrimary, shape: BoxShape.circle),
                 child: const Icon(Icons.send_rounded, color: Colors.white, size: 18))),
@@ -615,7 +636,24 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
     );
   }
 
+  Map<String, dynamic>? _giftAnim;
+
   void _sendMsg() { if (_chatCtrl.text.trim().isEmpty) return; setState(() => _messages.add(_Msg('moi', _chatCtrl.text.trim()))); _chatCtrl.clear(); }
+
+  void _showGiftSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _GiftSheet(
+        liveId: widget.live['id'] as String? ?? '',
+        api: ref.read(zovaApiProvider),
+        onGiftSent: (gift) {
+          Navigator.pop(context);
+          setState(() => _giftAnim = gift);
+        },
+      ),
+    );
+  }
 }
 
 // ── Start Sheet ───────────────────────────────────────────────
@@ -767,6 +805,245 @@ class _SignalPulseState extends State<_SignalPulse> with TickerProviderStateMixi
           child: const Icon(Icons.podcasts_rounded, color: Colors.white, size: 32),
         ),
       ]),
+    );
+  }
+}
+
+// ── Gift Sheet (Viewer) ───────────────────────────────────────
+class _GiftSheet extends StatefulWidget {
+  final String liveId;
+  final ZovaApi api;
+  final void Function(Map<String, dynamic> gift) onGiftSent;
+  const _GiftSheet({required this.liveId, required this.api, required this.onGiftSent});
+  @override State<_GiftSheet> createState() => _GiftSheetState();
+}
+
+class _GiftSheetState extends State<_GiftSheet> {
+  int _selectedIdx = -1;
+  bool _sending = false;
+  int _coins = 0;
+
+  static const _gifts = [
+    {'id': 'rose',     'emoji': '🌹', 'name': 'Rose',      'price': 1},
+    {'id': 'heart',    'emoji': '❤️', 'name': 'Cœur',      'price': 5},
+    {'id': 'crown',    'emoji': '👑', 'name': 'Couronne',   'price': 10},
+    {'id': 'diamond',  'emoji': '💎', 'name': 'Diamant',    'price': 50},
+    {'id': 'rocket',   'emoji': '🚀', 'name': 'Fusée',      'price': 100},
+    {'id': 'lion',     'emoji': '🦁', 'name': 'Lion',       'price': 200},
+    {'id': 'galaxy',   'emoji': '🌌', 'name': 'Galaxie',    'price': 500},
+    {'id': 'fire',     'emoji': '🔥', 'name': 'Inferno',    'price': 1000},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCoins();
+  }
+
+  Future<void> _loadCoins() async {
+    try {
+      final bal = await widget.api.getCoinBalance();
+      if (mounted) setState(() => _coins = bal);
+    } catch (_) {}
+  }
+
+  Future<void> _send() async {
+    if (_selectedIdx < 0 || _sending) return;
+    final gift = _gifts[_selectedIdx];
+    final price = gift['price'] as int;
+    if (_coins < price) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Solde insuffisant. Rechargez vos coins !', style: TextStyle(color: Colors.white)),
+        backgroundColor: Colors.red, behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(16),
+      ));
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await widget.api.sendGift(liveId: widget.liveId, giftId: gift['id'] as String, quantity: 1);
+      setState(() => _coins -= price);
+      widget.onGiftSent(gift);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('$e', style: const TextStyle(color: Colors.white)),
+          backgroundColor: Colors.red, behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.all(16),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF0C0C1A),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(height: 16),
+
+        // Header
+        Row(children: [
+          const Text('Envoyer un cadeau', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: ZovaColors.secondary.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: ZovaColors.secondary.withOpacity(0.4)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Text('🪙', style: TextStyle(fontSize: 14)),
+              const SizedBox(width: 4),
+              Text('$_coins', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+
+        // Gift Grid
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 0.78),
+          itemCount: _gifts.length,
+          itemBuilder: (_, i) {
+            final gift = _gifts[i];
+            final selected = _selectedIdx == i;
+            return GestureDetector(
+              onTap: () => setState(() => _selectedIdx = i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                decoration: BoxDecoration(
+                  color: selected ? ZovaColors.secondary.withOpacity(0.15) : Colors.white.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: selected ? ZovaColors.secondary : Colors.white10,
+                    width: selected ? 2 : 1,
+                  ),
+                  boxShadow: selected ? [BoxShadow(color: ZovaColors.secondary.withOpacity(0.2), blurRadius: 10)] : [],
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(gift['emoji'] as String, style: TextStyle(fontSize: selected ? 32 : 28)),
+                  const SizedBox(height: 4),
+                  Text(gift['name'] as String, style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: selected ? FontWeight.w700 : FontWeight.w400)),
+                  const SizedBox(height: 2),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Text('🪙', style: TextStyle(fontSize: 9)),
+                    const SizedBox(width: 2),
+                    Text('${gift['price']}', style: GoogleFonts.dmSans(
+                      color: selected ? ZovaColors.secondary : Colors.white54, fontSize: 11, fontWeight: FontWeight.w600)),
+                  ]),
+                ]),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+
+        // Send button
+        GestureDetector(
+          onTap: _selectedIdx >= 0 ? _send : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: double.infinity, height: 52,
+            decoration: BoxDecoration(
+              gradient: _selectedIdx >= 0 ? ZovaColors.gradientPrimary : null,
+              color: _selectedIdx < 0 ? Colors.white10 : null,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: _selectedIdx >= 0 ? [BoxShadow(color: ZovaColors.primary.withOpacity(0.4), blurRadius: 16, offset: const Offset(0, 6))] : [],
+            ),
+            child: Center(child: _sending
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : Text(
+                  _selectedIdx >= 0 ? 'Envoyer ${_gifts[_selectedIdx]['emoji']}  (${_gifts[_selectedIdx]['price']} coins)' : 'Choisir un cadeau',
+                  style: GoogleFonts.dmSans(color: _selectedIdx >= 0 ? Colors.white : Colors.white38, fontSize: 15, fontWeight: FontWeight.w700),
+                )),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ── Gift Overlay Animation ────────────────────────────────────
+class _GiftOverlay extends StatefulWidget {
+  final Map<String, dynamic> gift;
+  final VoidCallback onDone;
+  const _GiftOverlay({required this.gift, required this.onDone});
+  @override State<_GiftOverlay> createState() => _GiftOverlayState();
+}
+
+class _GiftOverlayState extends State<_GiftOverlay> with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _scale;
+  late Animation<double> _fade;
+  late Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl  = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.3, end: 1.2).chain(CurveTween(curve: Curves.elasticOut)), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 1.2, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 20),
+      TweenSequenceItem(tween: ConstantTween(1.0), weight: 20),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.5).chain(CurveTween(curve: Curves.easeIn)), weight: 20),
+    ]).animate(_ctrl);
+    _fade = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 30),
+      TweenSequenceItem(tween: ConstantTween(1.0), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 30),
+    ]).animate(_ctrl);
+    _slide = Tween<Offset>(begin: const Offset(0, 0.3), end: const Offset(0, -0.2))
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _ctrl.forward().then((_) => widget.onDone());
+  }
+
+  @override
+  void dispose() { _ctrl.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) => Opacity(
+        opacity: _fade.value,
+        child: SlideTransition(
+          position: _slide,
+          child: Center(
+            child: Transform.scale(
+              scale: _scale.value,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(widget.gift['emoji'] as String? ?? '🎁', style: const TextStyle(fontSize: 80)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black54, borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFFF2D87).withOpacity(0.5)),
+                  ),
+                  child: Text(
+                    widget.gift['name'] as String? ?? 'Cadeau',
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

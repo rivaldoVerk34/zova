@@ -219,6 +219,66 @@ export async function getOrder(orderId, userId) {
   return order;
 }
 
+export async function cancelOrder(orderId, buyerId) {
+  const result = await commerceRepo.cancelOrder(orderId, buyerId);
+  if (!result.found) throw new NotFoundError('Commande introuvable');
+  if (!result.cancellable) throw new AppError('Seules les commandes en attente peuvent être annulées', 400, 'ORDER_NOT_CANCELLABLE');
+  return { cancelled: true };
+}
+
+export async function confirmReceipt(orderId, buyerId) {
+  const result = await commerceRepo.releaseEscrow(orderId, buyerId);
+  if (!result.found) throw new NotFoundError('Commande ou séquestre introuvable');
+  if (!result.released) {
+    throw new AppError(`Fonds déjà ${result.status === 'released' ? 'libérés' : result.status}`, 400, 'ESCROW_NOT_HELD');
+  }
+  return { confirmed: true, amountReleased: result.amount };
+}
+
+export async function fileDispute(orderId, buyerId, reason) {
+  if (!reason || !reason.trim()) throw new ValidationError('Le motif du litige est requis');
+
+  const result = await commerceRepo.fileDispute(orderId, buyerId, reason.trim());
+  if (!result.found) throw new NotFoundError('Commande ou séquestre introuvable');
+  if (!result.filed) {
+    throw new AppError(`Impossible d'ouvrir un litige (statut actuel: ${result.status})`, 400, 'ESCROW_NOT_HELD');
+  }
+  return { disputed: true };
+}
+
+export async function listDisputes() {
+  return commerceRepo.findDisputedHolds();
+}
+
+export async function generateEscrowQr(holdId, sellerId) {
+  const result = await commerceRepo.generateEscrowQrToken(holdId, sellerId);
+  if (!result.found) throw new NotFoundError('Séquestre introuvable, déjà libéré, ou tu n\'en es pas le vendeur');
+  return { qrToken: result.token, payloadString: result.token };
+}
+
+export async function verifyEscrowQrScan(qrToken, buyerId) {
+  const result = await commerceRepo.verifyAndReleaseQrToken(qrToken, buyerId);
+  if (!result.found) throw new NotFoundError('Jeton QR invalide');
+  if (!result.released) {
+    const messages = {
+      ALREADY_RESOLVED: 'Ce séquestre a déjà été traité',
+      EXPIRED: 'Ce QR Code a expiré (validité 15 minutes) — demande au vendeur d\'en générer un nouveau',
+      NOT_BUYER: 'Ce QR Code ne correspond pas à une commande que tu as passée',
+    };
+    throw new AppError(messages[result.reason] || 'Jeton QR invalide', 400, result.reason || 'QR_INVALID');
+  }
+  return { released: true, amountReleased: result.amount };
+}
+
+export async function resolveDispute(holdId, decision, adminId) {
+  if (!['refund', 'release'].includes(decision)) {
+    throw new ValidationError("decision doit être 'refund' ou 'release'");
+  }
+  const result = await commerceRepo.resolveDispute(holdId, decision, adminId);
+  if (!result.found) throw new NotFoundError('Litige introuvable ou déjà résolu');
+  return result;
+}
+
 export async function applyCoupon(userId, code) {
   const normalizedCode = code.trim().toUpperCase();
   const coupon = await commerceRepo.findActiveCoupon(normalizedCode);

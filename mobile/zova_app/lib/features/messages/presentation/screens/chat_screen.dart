@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import '../../../../core/providers/auth_provider.dart';
@@ -88,6 +89,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: Row(children: [
             IconButton(
               onPressed: () => Navigator.pop(context),
+              tooltip: 'Retour',
               icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20)),
             Container(width: 40, height: 40,
               decoration: BoxDecoration(gradient: ZovaColors.gradientPrimary, shape: BoxShape.circle),
@@ -96,17 +98,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             const SizedBox(width: 10),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text('@${widget.otherUsername}', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                Text('@${widget.otherUsername}', style: GoogleFonts.dmSans(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
                 if (widget.otherVerified) ...[
                   const SizedBox(width: 4),
                   const Icon(Icons.verified_rounded, color: ZovaColors.primary, size: 14),
                 ],
               ]),
-              Text('En ligne', style: TextStyle(color: ZovaColors.success, fontSize: 11)),
+              Text('En ligne', style: GoogleFonts.dmSans(color: ZovaColors.success, fontSize: 11)),
             ]),
             const Spacer(),
-            IconButton(onPressed: () {}, icon: Icon(Icons.videocam_rounded, color: ZovaColors.primary, size: 24)),
-            IconButton(onPressed: () {}, icon: Icon(Icons.call_rounded, color: ZovaColors.primary, size: 22)),
+            IconButton(onPressed: () {}, tooltip: 'Appel vidéo', icon: Icon(Icons.videocam_rounded, color: ZovaColors.primary, size: 24)),
+            IconButton(onPressed: () {}, tooltip: 'Appel audio', icon: Icon(Icons.call_rounded, color: ZovaColors.primary, size: 22)),
           ]),
         ),
 
@@ -168,12 +170,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           border: isMe ? null : Border.all(color: const Color(0xFF1e1e2e)),
                         ),
                         child: Column(crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-                          Text(content, style: TextStyle(
+                          Text(content, style: GoogleFonts.dmSans(
                             color: isMe ? Colors.white : Colors.white,
                             fontSize: 14, height: 1.4)),
                           const SizedBox(height: 4),
                           Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text(time, style: TextStyle(
+                            Text(time, style: GoogleFonts.dmSans(
                               color: isMe ? Colors.white60 : ZovaColors.text3Dark,
                               fontSize: 10)),
                             if (isMe) ...[

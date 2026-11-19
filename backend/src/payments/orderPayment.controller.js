@@ -1,5 +1,6 @@
 import * as orderPaymentService from './orderPayment.service.js';
 import { verifyIpnSignature } from './gateways/nowpayments.gateway.js';
+import { Webhook } from 'fedapay';
 
 export async function initiate(req, res, next) {
   try {
@@ -22,7 +23,15 @@ export async function getStatus(req, res, next) {
 
 export async function fedapayWebhook(req, res) {
   try {
-    await orderPaymentService.handleFedapayWebhook(req.body);
+    const signature = req.headers['x-fedapay-signature'];
+    let event;
+    try {
+      event = Webhook.constructEvent(req.rawBodyString, signature, process.env.FEDAPAY_WEBHOOK_SECRET);
+    } catch (sigErr) {
+      console.error('FedaPay webhook: signature invalide -', sigErr.message);
+      return res.sendStatus(401);
+    }
+    await orderPaymentService.handleFedapayWebhook(event.data || req.body);
     res.sendStatus(200);
   } catch (err) {
     console.error('FedaPay webhook error:', err.message);

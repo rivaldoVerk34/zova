@@ -68,22 +68,36 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
     });
     _scrollBottom();
 
-    // Simule un délai de réponse réaliste (IA en train de "penser")
-    await Future.delayed(const Duration(milliseconds: 700));
+    int? assistantIndex;
+
+    void appendOrCreate(String text, {bool replace = false}) {
+      setState(() {
+        if (assistantIndex == null) {
+          _messages.add({'role': 'assistant', 'content': text, 'created_at': DateTime.now().toIso8601String()});
+          assistantIndex = _messages.length - 1;
+          _sending = false; // la bulle qui grandit remplace l'indicateur "en train d'écrire"
+        } else {
+          final current = _messages[assistantIndex!]['content'] as String;
+          _messages[assistantIndex!] = {
+            ..._messages[assistantIndex!],
+            'content': replace ? text : current + text,
+          };
+        }
+      });
+      _scrollBottom();
+    }
 
     try {
-      final res = await ref.read(zovaApiProvider).sendAssistantMessage(content);
-      final backendReply = res['reply'] as String? ?? res['message'] as String? ?? res['data']?['reply'] as String?;
-      final reply = (backendReply != null && backendReply.isNotEmpty && !backendReply.contains('Assistant IA ZOVA'))
-          ? backendReply
-          : _getFallbackReply(content);
-      if (mounted) {
-        setState(() => _messages.add({'role': 'assistant', 'content': reply, 'created_at': DateTime.now().toIso8601String()}));
+      await for (final chunk in ref.read(zovaApiProvider).sendAssistantMessageStream(content)) {
+        if (!mounted) return;
+        if (chunk['delta'] is String) {
+          appendOrCreate(chunk['delta'] as String);
+        } else if (chunk['error'] == true) {
+          appendOrCreate(_getFallbackReply(content), replace: true);
+        }
       }
     } catch (_) {
-      if (mounted) {
-        setState(() => _messages.add({'role': 'assistant', 'content': _getFallbackReply(content), 'created_at': DateTime.now().toIso8601String()}));
-      }
+      if (mounted) appendOrCreate(_getFallbackReply(content), replace: true);
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollBottom();
@@ -166,6 +180,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
+          tooltip: 'Retour',
         ),
         title: Row(children: [
           Container(
@@ -182,6 +197,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: Color(0xFF6B6B8A)),
+            tooltip: 'Effacer la conversation',
             onPressed: () {
               setState(() {
                 _messages.clear();

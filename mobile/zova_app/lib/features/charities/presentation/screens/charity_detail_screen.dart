@@ -209,9 +209,10 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) => Container(
         decoration: const BoxDecoration(color: Color(0xFF0E0E18), borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFF1e1e2e), borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 20),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFF1e1e2e), borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 20),
           const Text('Faire un don 💝', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
           const SizedBox(height: 20),
 
@@ -326,7 +327,7 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
             ),
           ),
         ]),
-      )),
+      ))),
     );
   }
 }

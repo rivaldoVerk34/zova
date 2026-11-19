@@ -53,8 +53,10 @@ class AuthNotifier extends StateNotifier<AuthUser?> {
       }
       final data = await _api.getMe();
       state = AuthUser.fromJson(data);
-    } catch (_) {
-      await _storage.deleteAll();
+    } catch (e) {
+      if (e is ZovaApiException && e.status == 401) {
+        await _storage.deleteAll();
+      }
       state = null;
     }
   }
@@ -102,6 +104,46 @@ class AuthNotifier extends StateNotifier<AuthUser?> {
       debugPrint('🔥 STACK: $stack');
       rethrow;
     }
+  }
+
+  Future<void> loginWithGoogleToken(String googleIdToken) async {
+    final result = await _api.loginWithGoogle(googleIdToken);
+
+    final String? token = result['accessToken'];
+    final String? refreshToken = result['refreshToken'];
+    final Map<String, dynamic>? userData = result['user'] is Map<String, dynamic>
+        ? result['user'] as Map<String, dynamic>
+        : null;
+
+    if (token == null) throw Exception('Token manquant dans la réponse Google');
+    if (userData == null) throw Exception('Utilisateur manquant dans la réponse Google');
+
+    await _storage.write(key: 'access_token', value: token);
+    if (refreshToken != null) {
+      await _storage.write(key: 'refresh_token', value: refreshToken);
+    }
+
+    state = AuthUser.fromJson(userData);
+  }
+
+  Future<void> loginWithFacebookToken(String facebookAccessToken) async {
+    final result = await _api.loginWithFacebook(facebookAccessToken);
+
+    final String? token = result['accessToken'];
+    final String? refreshToken = result['refreshToken'];
+    final Map<String, dynamic>? userData = result['user'] is Map<String, dynamic>
+        ? result['user'] as Map<String, dynamic>
+        : null;
+
+    if (token == null) throw Exception('Token manquant dans la réponse Facebook');
+    if (userData == null) throw Exception('Utilisateur manquant dans la réponse Facebook');
+
+    await _storage.write(key: 'access_token', value: token);
+    if (refreshToken != null) {
+      await _storage.write(key: 'refresh_token', value: refreshToken);
+    }
+
+    state = AuthUser.fromJson(userData);
   }
 
   Future<Map<String, dynamic>> register(String username, String email, String password) async {

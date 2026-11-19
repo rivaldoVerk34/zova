@@ -29,6 +29,8 @@ export async function placeBid(req, res, next) {
         bidder: req.user.username,
         currentPrice: data.currentPrice,
         bidCount: data.bidCount,
+        endsAt: data.endsAt,
+        extended: data.extended,
         timestamp: new Date().toISOString(),
       });
     }

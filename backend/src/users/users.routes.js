@@ -4,6 +4,7 @@ import { db }                     from '../config/database.js';
 import { redis }                  from '../config/redis.js';
 import { authenticate }           from '../middleware/authenticate.js';
 import bcrypt                     from 'bcryptjs';
+import * as gamificationController from './gamification.controller.js';
 
 const router   = Router();
 const validate = (req, res, next) => {
@@ -14,6 +15,11 @@ const validate = (req, res, next) => {
   }
   next();
 };
+
+// ── GAMIFICATION & REWARDS ────────────────────────────────────
+router.get('/rewards/status', authenticate, gamificationController.getStatus);
+router.post('/rewards/daily-claim', authenticate, gamificationController.claimDaily);
+router.post('/rewards/spin-wheel', authenticate, gamificationController.spinWheel);
 
 // GET /api/v1/users/search — recherche d'utilisateurs par nom d'utilisateur
 router.get('/search', async (req, res, next) => {
@@ -91,11 +97,13 @@ router.patch('/me', authenticate,
     body('bio').optional().isLength({ max: 500 }).withMessage('Bio max 500 caractères'),
     body('websiteUrl').optional({ checkFalsy: true }).isURL().withMessage('URL invalide'),
     body('countryCode').optional().isLength({ min: 2, max: 2 }),
+    body('avatarUrl').optional(),
+    body('coverUrl').optional(),
   ],
   validate,
   async (req, res, next) => {
     try {
-      const { displayName, bio, websiteUrl, countryCode, languageCode } = req.body;
+      const { displayName, bio, websiteUrl, countryCode, languageCode, avatarUrl, coverUrl } = req.body;
       const { rows } = await db.query(`
         UPDATE users SET
           display_name  = COALESCE($1, display_name),
@@ -103,12 +111,16 @@ router.patch('/me', authenticate,
           website_url   = COALESCE($3, website_url),
           country_code  = COALESCE($4, country_code),
           language_code = COALESCE($5, language_code),
+          avatar_url    = COALESCE($6, avatar_url),
+          cover_url     = COALESCE($7, cover_url),
           updated_at    = NOW()
-        WHERE id = $6
-        RETURNING id, username, display_name, bio, website_url, country_code, language_code, updated_at
-      `, [displayName||null, bio||null, websiteUrl||null, countryCode||null, languageCode||null, req.user.id]);
+        WHERE id = $8
+        RETURNING id, username, display_name, avatar_url, cover_url, bio, website_url, country_code, language_code, updated_at
+      `, [displayName||null, bio||null, websiteUrl||null, countryCode||null, languageCode||null, avatarUrl||null, coverUrl||null, req.user.id]);
 
-      await redis.del(`profile:${rows[0].username.toLowerCase()}`);
+      if (rows[0]?.username) {
+        await redis.del(`profile:${rows[0].username.toLowerCase()}`);
+      }
       await db.query(`INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES ($1,'user.profile_updated','user',$1)`, [req.user.id]);
       res.json({ success: true, data: rows[0] });
     } catch (err) { next(err); }
@@ -252,18 +264,33 @@ router.post('/me/avatar', authenticate, async (req, res, next) => {
     upload.single('avatar')(req, res, async (err) => {
       if (err) return res.status(400).json({ success: false, error: { message: err.message } });
       if (!req.file) return res.status(400).json({ success: false, error: { message: 'Aucun fichier' } });
-      const stream = cloudinary.uploader.upload_stream(
-        { folder: 'zova/avatars/' + req.user.id, transformation: [{ width: 400, height: 400, crop: 'fill' }] },
-        async (error, result) => {
-          if (error) return res.status(500).json({ success: false, error: { message: 'Erreur upload' } });
-          const { rows } = await db.query(
-            'UPDATE users SET avatar_url = $1, updated_at = NOW() WHERE id = $2 RETURNING avatar_url',
-            [result.secure_url, req.user.id]
-          );
-          res.json({ success: true, data: { avatar_url: rows[0].avatar_url } });
-        }
-      );
-      Readable.from(req.file.buffer).pipe(stream);
+
+      try {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: 'zova/avatars/' + req.user.id, transformation: [{ width: 400, height: 400, crop: 'fill' }] },
+          async (error, result) => {
+            let avatarUrl = result?.secure_url;
+            if (error || !avatarUrl) {
+              const mime = req.file.mimetype || 'image/jpeg';
+              avatarUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
+            }
+            const { rows } = await db.query(
+              'UPDATE users SET avatar_url = $1, updated_at = NOW() WHERE id = $2 RETURNING avatar_url',
+              [avatarUrl, req.user.id]
+            );
+            res.json({ success: true, data: { avatar_url: rows[0].avatar_url } });
+          }
+        );
+        Readable.from(req.file.buffer).pipe(stream);
+      } catch (_) {
+        const mime = req.file.mimetype || 'image/jpeg';
+        const avatarUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
+        const { rows } = await db.query(
+          'UPDATE users SET avatar_url = $1, updated_at = NOW() WHERE id = $2 RETURNING avatar_url',
+          [avatarUrl, req.user.id]
+        );
+        res.json({ success: true, data: { avatar_url: rows[0].avatar_url } });
+      }
     });
   } catch (err) { next(err); }
 });

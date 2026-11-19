@@ -32,3 +32,16 @@ export async function touchConversation(conversationId, lastMessage) {
     [lastMessage.slice(0, 100), conversationId]
   );
 }
+
+// Historique récent pour donner du contexte à Gemini — sans ça, l'assistant "oublie"
+// tout entre deux messages, même si tout est bien sauvegardé en base.
+export async function findRecentMessages(conversationId, limit = 20) {
+  const { rows } = await db.query(`
+    SELECT sender_id, content, created_at
+    FROM messages
+    WHERE conversation_id = $1
+    ORDER BY created_at DESC
+    LIMIT $2
+  `, [conversationId, limit]);
+  return rows.reverse(); // ordre chronologique, du plus ancien au plus récent
+}
