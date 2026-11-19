@@ -45,4 +45,35 @@ router.post('/disputes/:holdId/resolve',
   commerceController.resolveDispute
 );
 
+// ── Demandes de Vérification Badge Bleu (KYC) ───────────────
+import * as verifService from '../users/verification.service.js';
+
+router.get('/verification-requests', async (req, res, next) => {
+  try {
+    const list = await verifService.listVerificationRequests(req.query);
+    res.json({ success: true, data: list });
+  } catch (err) { next(err); }
+});
+
+router.post(
+  '/verification-requests/:id/review',
+  [
+    param('id').isUUID(),
+    body('decision').isIn(['approved', 'rejected']).withMessage("La décision doit être 'approved' ou 'rejected'"),
+    body('rejectionReason').optional().isString().isLength({ max: 500 }),
+  ],
+  validate,
+  async (req, res, next) => {
+    try {
+      const result = await verifService.reviewVerificationRequest(
+        req.params.id,
+        req.user.id,
+        req.body.decision,
+        req.body.rejectionReason
+      );
+      res.json({ success: true, data: result });
+    } catch (err) { next(err); }
+  }
+);
+
 export default router;

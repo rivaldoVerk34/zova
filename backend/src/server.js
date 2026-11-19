@@ -37,6 +37,7 @@ import productsRoutes     from './routes/products.js';
 import categoriesRoutes from './routes/categories.js';
 import cartRoutes         from './routes/cart.js';
 import adminRoutes        from './admin/admin.routes.js';
+import subscriptionRoutes from './subscriptions/subscriptions.routes.js';
 // ==========================================
 // CORS - CONFIGURATION CORRIGÉE
 // ==========================================
@@ -189,6 +190,7 @@ app.use('/api/v1/products',      productsRoutes);
 app.use('/api/v1/categories',    categoriesRoutes);
 app.use('/api/v1/cart',          cartRoutes);
 app.use('/api/v1/admin',          adminRoutes);
+app.use('/api/v1/subscriptions',  subscriptionRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -42,6 +42,8 @@ import '../../features/commerce/presentation/screens/checkout_screen.dart';
 import '../../features/discover/presentation/screens/wheel_reward_screen.dart';
 import '../../features/discover/presentation/screens/escrow_qr_scanner_screen.dart';
 import '../../features/admin/presentation/screens/admin_disputes_screen.dart';
+import '../../features/profile/presentation/screens/verification_request_screen.dart';
+import '../../features/subscription/presentation/screens/premium_subscription_screen.dart';
 
 
 class _AuthNotifier extends ChangeNotifier {
@@ -118,6 +120,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/checkout', builder: (_, __) => const CheckoutScreen()),
       GoRoute(path: '/rewards/wheel', builder: (_, __) => const WheelRewardScreen()),
       GoRoute(path: '/escrow/qr',     builder: (_, __) => const EscrowQrScannerScreen()),
+      GoRoute(path: '/verification',  builder: (_, __) => const VerificationRequestScreen()),
+      GoRoute(path: '/premium',       builder: (_, __) => const PremiumSubscriptionScreen()),
     ],
     errorBuilder: (context, state) => Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),

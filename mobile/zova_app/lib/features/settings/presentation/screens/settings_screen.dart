@@ -64,7 +64,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 24),
 
                   // ── Compte ──
-                  _buildSection('Compte', [
+                  _buildSection('Compte & Avantages', [
+                    _buildNavTile(Icons.stars_rounded,             'Club VIP ZOVA Gold 👑', const Color(0xFFFFD700), () => context.push('/premium')),
                     _buildNavTile(Icons.person_outline_rounded,    'Modifier le profil',    ZovaColors.primary,    () => context.push('/profile')),
                     _buildNavTile(Icons.verified_outlined,         'Demander la certification', const Color(0xFF00E5FF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerificationRequestScreen()))),
                     _buildNavTile(Icons.lock_outline_rounded,      'Mot de passe',          ZovaColors.secondary,  () => _showChangePassword()),

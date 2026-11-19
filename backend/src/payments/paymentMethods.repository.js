@@ -111,6 +111,20 @@ export async function processWithdrawal(userId, walletId, amount, currencyCode, 
       throw err;
     }
 
+    // Vérifier si l'utilisateur est membre VIP Gold (0% frais de retrait)
+    const userRes = await trx.query(
+      `SELECT is_premium, premium_until FROM users WHERE id = $1`,
+      [userId]
+    );
+    const isPremium = Boolean(
+      userRes.rows[0]?.is_premium &&
+      userRes.rows[0]?.premium_until &&
+      new Date(userRes.rows[0].premium_until) > new Date()
+    );
+    const feeRate = isPremium ? 0.0 : 0.015;
+    const feeAmount = Math.round(parseFloat(amount) * feeRate * 100) / 100;
+    const netPayout = Math.max(0, parseFloat(amount) - feeAmount);
+
     await trx.query(
       `UPDATE creator_wallets SET available_balance = available_balance - $1, total_withdrawn = total_withdrawn + $1, updated_at = NOW() WHERE user_id = $2`,
       [amount, userId]
@@ -118,7 +132,17 @@ export async function processWithdrawal(userId, walletId, amount, currencyCode, 
     await trx.query(`
       INSERT INTO payouts (creator_id, wallet_id, amount, currency_code, status, payout_method, destination_account)
       VALUES ($1,$2,$3,$4,'pending',$5,$6)
-    `, [userId, walletId, amount, currencyCode, method.type, method.mobile_number || method.last_four || 'N/A']);
+    `, [userId, walletId, netPayout, currencyCode, method.type, method.mobile_number || method.last_four || 'N/A']);
+
+    // Si utilisateur non VIP, enregistrer les frais de retrait dans platform_revenues
+    if (feeAmount > 0) {
+      await trx.query(
+        `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+         VALUES ('withdrawal_fee', $1, $2, $3, $4)`,
+        [userId, feeAmount, currencyCode || 'XOF', JSON.stringify({ grossAmount: amount, feeRate: 0.015 })]
+      );
+    }
+
     await trx.query(
       `INSERT INTO audit_logs (user_id,action,entity_type,entity_id) VALUES ($1,'wallet.withdraw_requested','user',$1)`,
       [userId]

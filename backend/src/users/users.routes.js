@@ -295,4 +295,68 @@ router.post('/me/avatar', authenticate, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ── VÉRIFICATION OFFICIELLE (BADGE BLEU KYC) ──────────────────
+import * as verifService from './verification.service.js';
+
+// Téléversement sécurisé de pièce d'identité
+router.post('/verification-document', authenticate, async (req, res, next) => {
+  try {
+    const multer = (await import('multer')).default;
+    const { Readable } = await import('stream');
+    const cloudinary = (await import('../config/cloudinary.js')).default;
+    const upload = multer({
+      storage: multer.memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
+    });
+
+    upload.single('document')(req, res, async (err) => {
+      if (err) return res.status(400).json({ success: false, error: { message: err.message } });
+      if (!req.file) return res.status(400).json({ success: false, error: { message: 'Fichier requis' } });
+
+      try {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: `zova/verification/${req.user.id}`, resource_type: 'auto' },
+          (error, result) => {
+            if (error || !result?.secure_url) {
+              return res.status(500).json({ success: false, error: { message: 'Erreur téléversement Cloudinary' } });
+            }
+            res.json({ success: true, data: { document_url: result.secure_url } });
+          }
+        );
+        Readable.from(req.file.buffer).pipe(stream);
+      } catch (uploadErr) {
+        next(uploadErr);
+      }
+    });
+  } catch (err) { next(err); }
+});
+
+// Soumission de la demande KYC
+router.post(
+  '/verify-request',
+  authenticate,
+  [
+    body('fullName').trim().isLength({ min: 2, max: 150 }).withMessage('Nom complet requis (2-150 caractères)'),
+    body('category').isIn(['creator', 'business', 'public_figure', 'merchant']).withMessage('Catégorie invalide'),
+    body('documentType').isIn(['id_card', 'passport', 'driver_license']).withMessage('Type de document invalide'),
+    body('documentUrl').isURL().withMessage('URL du document invalide'),
+    body('bio').optional().trim().isLength({ max: 1000 }),
+  ],
+  validate,
+  async (req, res, next) => {
+    try {
+      const result = await verifService.submitVerificationRequest(req.user.id, req.body);
+      res.status(201).json({ success: true, data: result });
+    } catch (err) { next(err); }
+  }
+);
+
+// Consultation du statut de vérification
+router.get('/verification-status', authenticate, async (req, res, next) => {
+  try {
+    const status = await verifService.getVerificationStatus(req.user.id);
+    res.json({ success: true, data: status });
+  } catch (err) { next(err); }
+});
+
 export default router;

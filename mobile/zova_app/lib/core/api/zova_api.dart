@@ -1122,15 +1122,35 @@ class ZovaApi {
     }
   }
 
+  /// Téléversement sécurisé de pièce d'identité pour le badge vérifié
+  Future<String> uploadVerificationDocument(String filePath) async {
+    try {
+      final formData = FormData.fromMap({
+        'document': await MultipartFile.fromFile(filePath, filename: 'document.jpg'),
+      });
+      final res = await _dio.post('/users/verification-document', data: formData);
+      final url = res.data['data']?['document_url'] as String?;
+      if (url == null || url.isEmpty) throw Exception('URL du document introuvable');
+      return url;
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      throw ZovaApiException(
+        message: d?['error']?['message'] ?? d?['message'] ?? 'Échec du téléversement du document',
+        code: 'UPLOAD_DOC_FAILED',
+        status: e.response?.statusCode ?? 0,
+      );
+    }
+  }
+
   Future<void> submitVerificationRequest({
     required String fullName,
-    required String category, // 'creator', 'business', 'influencer', 'public_figure'
+    required String category, // 'creator', 'business', 'public_figure', 'merchant'
     required String documentType, // 'id_card', 'passport', 'driver_license'
     required String documentUrl,
     String? bio,
   }) async {
     try {
-      await _dio.post('/user/verify-request', data: {
+      await _dio.post('/users/verify-request', data: {
         'fullName': fullName,
         'category': category,
         'documentType': documentType,
@@ -1140,8 +1160,63 @@ class ZovaApi {
     } on DioException catch (e) {
       final d = e.response?.data;
       throw ZovaApiException(
-        message: d?['error']?['message'] ?? 'Erreur lors de la demande de vérification',
+        message: d?['error']?['message'] ?? d?['message'] ?? 'Erreur lors de la demande de vérification',
         code: d?['error']?['code'] ?? 'VERIFY_REQUEST_FAILED',
+        status: e.response?.statusCode ?? 0,
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> getVerificationStatus() async {
+    try {
+      final res = await _dio.get('/users/verification-status');
+      return (res.data['data'] is Map<String, dynamic>) ? res.data['data'] as Map<String, dynamic> : {};
+    } on DioException catch (_) {
+      return {'is_verified': false, 'latest_request': null};
+    }
+  }
+
+  // ── ABONNEMENTS VIP ZOVA GOLD ─────────────────────────────────
+  Future<List<dynamic>> getSubscriptionTiers() async {
+    try {
+      final res = await _dio.get('/subscriptions/tiers');
+      return (res.data['data'] is List) ? res.data['data'] as List : [];
+    } on DioException catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> getMySubscription() async {
+    try {
+      final res = await _dio.get('/subscriptions/me');
+      return (res.data['data'] is Map<String, dynamic>) ? res.data['data'] as Map<String, dynamic> : {};
+    } on DioException catch (_) {
+      return {'is_premium': false, 'subscription': null};
+    }
+  }
+
+  Future<Map<String, dynamic>> subscribeToVip(String tier) async {
+    try {
+      final res = await _dio.post('/subscriptions/subscribe', data: {'tier': tier});
+      return (res.data['data'] is Map<String, dynamic>) ? res.data['data'] as Map<String, dynamic> : {};
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      throw ZovaApiException(
+        message: d?['error']?['message'] ?? d?['message'] ?? 'Erreur lors de la souscription VIP',
+        code: d?['error']?['code'] ?? 'SUB_FAILED',
+        status: e.response?.statusCode ?? 0,
+      );
+    }
+  }
+
+  Future<void> cancelSubscription() async {
+    try {
+      await _dio.post('/subscriptions/cancel');
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      throw ZovaApiException(
+        message: d?['error']?['message'] ?? d?['message'] ?? 'Erreur annulation abonnement',
+        code: 'CANCEL_SUB_FAILED',
         status: e.response?.statusCode ?? 0,
       );
     }

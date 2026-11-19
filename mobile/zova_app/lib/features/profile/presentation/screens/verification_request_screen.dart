@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 
@@ -42,26 +43,51 @@ class _VerificationRequestScreenState extends ConsumerState<VerificationRequestS
     super.dispose();
   }
 
-  Future<void> _simulateUploadDoc() async {
-    setState(() => _isUploading = true);
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) {
-      setState(() {
-        _isUploading = false;
-        _uploadedDocUrl = 'https://zova.app/docs/verification_doc_demo.png';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(children: [
-            Icon(Icons.check_circle_rounded, color: Colors.greenAccent),
-            SizedBox(width: 8),
-            Text('Document téléversé avec succès !'),
-          ]),
-          backgroundColor: const Color(0xFF141424),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+  Future<void> _pickAndUploadDoc() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 88,
       );
+      if (picked == null || !mounted) return;
+
+      setState(() => _isUploading = true);
+      final api = ref.read(zovaApiProvider);
+      final url = await api.uploadVerificationDocument(picked.path);
+
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+          _uploadedDocUrl = url;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(children: [
+              Icon(Icons.check_circle_rounded, color: Colors.greenAccent),
+              SizedBox(width: 8),
+              Text('Document officiel téléversé et chiffré !'),
+            ]),
+            backgroundColor: const Color(0xFF141424),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
     }
   }
 
@@ -288,7 +314,7 @@ class _VerificationRequestScreenState extends ConsumerState<VerificationRequestS
 
             // Televerser doc
             GestureDetector(
-              onTap: _isUploading ? null : _simulateUploadDoc,
+              onTap: _isUploading ? null : _pickAndUploadDoc,
               child: Container(
                 height: 110,
                 width: double.infinity,
