@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/order_provider.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../models/order.dart';
 
 class OrderDetailScreen extends ConsumerWidget {
@@ -41,7 +42,7 @@ class OrderDetailScreen extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _StatusCard(order: order),
               const SizedBox(height: 16),
-              _ItemsCard(items: order.items),
+              _ItemsCard(items: order.items, currencyCode: order.currencyCode),
               const SizedBox(height: 16),
               _ShippingCard(address: order.shippingAddress),
               const SizedBox(height: 16),
@@ -120,7 +121,8 @@ class _StatusCard extends StatelessWidget {
 // ── Items Card ─────────────────────────────────────────────────
 class _ItemsCard extends StatelessWidget {
   final List<OrderItem> items;
-  const _ItemsCard({required this.items});
+  final String currencyCode;
+  const _ItemsCard({required this.items, this.currencyCode = 'XOF'});
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +142,7 @@ class _ItemsCard extends StatelessWidget {
           ])),
           Text('x${item.quantity}', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 13)),
           const SizedBox(width: 14),
-          Text('${item.subtotal.toStringAsFixed(0)} FCFA',
+          Text(CurrencyFormatter.format(item.subtotal, currencyCode: currencyCode),
             style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
         ]),
       )).toList()),
@@ -248,7 +250,7 @@ class _TotalCard extends StatelessWidget {
         const Text('Total payé', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
         ShaderMask(
           shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-          child: Text('${order.total.toStringAsFixed(0)} FCFA',
+          child: Text(CurrencyFormatter.format(order.total, currencyCode: order.currencyCode),
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20, fontFamily: 'Syne')),
         ),
       ]),

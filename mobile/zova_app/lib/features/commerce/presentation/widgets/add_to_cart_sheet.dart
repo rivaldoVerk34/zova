@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import '../../../../core/providers/cart_provider.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../models/product.dart';
 
 // ── Fonction utilitaire pour ouvrir le sheet ─────────────────
@@ -115,7 +116,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
               const SizedBox(height: 4),
               ShaderMask(
                 shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-                child: Text('${_product!.displayPrice.toStringAsFixed(0)} FCFA',
+                child: Text(CurrencyFormatter.format(_product!.displayPrice, currencyCode: _product!.currencyCode),
                   style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               if (!_product!.hasStock)

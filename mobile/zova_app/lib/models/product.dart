@@ -57,6 +57,7 @@ class Product {
   final String name;
   final String? description;
   final double basePrice;
+  final String currencyCode;
   final String status;
   final String? categoryName;
   final String? sellerName;
@@ -71,6 +72,7 @@ class Product {
     required this.name,
     this.description,
     required this.basePrice,
+    this.currencyCode = 'XOF',
     required this.status,
     this.categoryName,
     this.sellerName,
@@ -86,6 +88,7 @@ class Product {
         name         : j['name'],
         description  : j['description'],
         basePrice    : double.parse(j['base_price'].toString()),
+        currencyCode : (j['currency_code'] ?? j['currency'] ?? 'XOF').toString(),
         status       : j['status'] ?? 'active',
         categoryName : j['category_name'],
         sellerName   : j['seller_name'],

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import '../../../../core/providers/cart_provider.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../models/product.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../widgets/product_qr_widget.dart';
@@ -190,7 +191,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
               Row(children: [
                 ShaderMask(
                   shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-                  child: Text('${price.toStringAsFixed(0)} FCFA',
+                  child: Text(CurrencyFormatter.format(price, currencyCode: _product!.currencyCode),
                     style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
                 ),
                 const Spacer(),
@@ -416,7 +417,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
               Text('Total', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 12)),
               ShaderMask(
                 shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-                child: Text('${(price * _qty).toStringAsFixed(0)} FCFA',
+                child: Text(CurrencyFormatter.format(price * _qty, currencyCode: _product!.currencyCode),
                   style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
               ),
             ]),

@@ -10,7 +10,8 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 20,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 15000,
+  keepAlive: true,
 });
 
 // Pool applicatif — soumis à RLS. Utilisé pour tout le reste de l'application,
@@ -19,7 +20,8 @@ const appPool = new Pool({
   connectionString: process.env.DATABASE_APP_URL || process.env.DATABASE_URL,
   max: 30,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 15000,
+  keepAlive: true,
 });
 
 // Pool de lecture dédiée (réplica PostgreSQL si READ_DATABASE_URL est défini)
@@ -28,7 +30,8 @@ const readPool = process.env.READ_DATABASE_URL
       connectionString: process.env.READ_DATABASE_URL,
       max: 40,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000,
+      connectionTimeoutMillis: 15000,
+      keepAlive: true,
     })
   : pool;
 

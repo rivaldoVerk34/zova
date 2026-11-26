@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../models/order.dart';
 import 'crypto_payment_screen.dart';
 
@@ -109,7 +110,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Text('#${widget.order.id.substring(0, 8).toUpperCase()}',
                     style: const TextStyle(color: Colors.grey)),
-                Text('${widget.order.total.toStringAsFixed(0)} FCFA',
+                Text(CurrencyFormatter.format(widget.order.total, currencyCode: widget.order.currencyCode),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
               ]),
             ]),
@@ -221,7 +222,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               child: _loading
                   ? const SizedBox(height: 20, width: 20,
                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : Text('Payer ${widget.order.total.toStringAsFixed(0)} FCFA',
+                  : Text('Payer ${CurrencyFormatter.format(widget.order.total, currencyCode: widget.order.currencyCode)}',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ),

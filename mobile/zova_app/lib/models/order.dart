@@ -82,6 +82,7 @@ class Order {
   final String id;
   final String status;
   final double total;
+  final String currencyCode;
   final ShippingAddress shippingAddress;
   final String? note;
   final int itemCount;
@@ -94,6 +95,7 @@ class Order {
     required this.id,
     required this.status,
     required this.total,
+    this.currencyCode = 'XOF',
     required this.shippingAddress,
     this.note,
     required this.itemCount,
@@ -107,6 +109,7 @@ class Order {
         id              : j['id'],
         status          : j['status'],
         total           : double.parse(j['total'].toString()),
+        currencyCode    : (j['currency_code'] ?? j['currency'] ?? 'XOF').toString(),
         shippingAddress : ShippingAddress.fromJson(
             Map<String, dynamic>.from(j['shipping_address'] ?? {})),
         note            : j['note'],

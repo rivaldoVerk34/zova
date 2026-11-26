@@ -1,3 +1,10 @@
+// ============================================================
+// ZOVA Frontend — src/services/auctionService.ts
+// Enchères réelles connectées à /api/v1/auctions (aucune donnée fictive).
+// ============================================================
+
+import { api } from './api';
+
 export interface AuctionItem {
   id: string;
   title: string;
@@ -6,7 +13,7 @@ export interface AuctionItem {
   minBidIncrement: number;
   highestBidder: string;
   totalBids: number;
-  endTime: number; // timestamp ms
+  endTime: number;
   imageUrl: string;
   category: string;
   sellerName: string;
@@ -21,70 +28,8 @@ export interface BidHistory {
 }
 
 class AuctionService {
-  private auctions: AuctionItem[] = [
-    {
-      id: 'auc-1',
-      title: 'Sneakers Off-White Limited Edition #042',
-      description: 'Édition collector rare signée avec certificat d\'authenticité NFT.',
-      currentBid: 420,
-      minBidIncrement: 10,
-      highestBidder: 'Alexandre_Paris',
-      totalBids: 28,
-      endTime: Date.now() + 1000 * 60 * 15 + 45 * 1000, // +15min 45s
-      imageUrl: 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800&auto=format&fit=crop&q=80',
-      category: 'Streetwear & Collector',
-      sellerName: 'SneakerVault Studio',
-      sellerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-      status: 'live'
-    },
-    {
-      id: 'auc-2',
-      title: 'Montre Chronographe Automatique Titanium',
-      description: 'Boîtier titane grade 5, mouvement suisse automatique 72h réserve de marche.',
-      currentBid: 1250,
-      minBidIncrement: 50,
-      highestBidder: 'Sophie_Geneve',
-      totalBids: 41,
-      endTime: Date.now() + 1000 * 60 * 42 + 10 * 1000, // +42min 10s
-      imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80',
-      category: 'Horlogerie Luxe',
-      sellerName: 'Timepiece Heritage',
-      sellerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
-      status: 'live'
-    },
-    {
-      id: 'auc-3',
-      title: 'Appareil Photo Mirrorless 8K + Objectif 50mm f/1.2',
-      description: 'Kit pro prêt pour le cinéma et le live streaming haut de gamme.',
-      currentBid: 2890,
-      minBidIncrement: 100,
-      highestBidder: 'Lucas_Studio',
-      totalBids: 64,
-      endTime: Date.now() + 1000 * 60 * 4 + 18 * 1000, // +4min 18s (Fin imminente !)
-      imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=800&auto=format&fit=crop&q=80',
-      category: 'Tech & Photo',
-      sellerName: 'ProCamera Tech',
-      sellerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80',
-      status: 'live'
-    }
-  ];
-
-  private bidHistories: Record<string, BidHistory[]> = {
-    'auc-1': [
-      { bidder: 'Alexandre_Paris', amount: 420, timestamp: Date.now() - 1000 * 45 },
-      { bidder: 'Claire_M', amount: 410, timestamp: Date.now() - 1000 * 120 },
-      { bidder: 'Marc_K', amount: 390, timestamp: Date.now() - 1000 * 300 }
-    ],
-    'auc-2': [
-      { bidder: 'Sophie_Geneve', amount: 1250, timestamp: Date.now() - 1000 * 90 },
-      { bidder: 'Jean_Luxe', amount: 1200, timestamp: Date.now() - 1000 * 240 }
-    ],
-    'auc-3': [
-      { bidder: 'Lucas_Studio', amount: 2890, timestamp: Date.now() - 1000 * 30 },
-      { bidder: 'VideoMaker_99', amount: 2790, timestamp: Date.now() - 1000 * 180 }
-    ]
-  };
-
+  private auctions: AuctionItem[] = [];
+  private bidHistories: Record<string, BidHistory[]> = {};
   private listeners: Array<() => void> = [];
 
   public getAuctions(): AuctionItem[] {
@@ -99,38 +44,51 @@ class AuctionService {
     return this.bidHistories[auctionId] || [];
   }
 
+  public async fetchAuctions(): Promise<AuctionItem[]> {
+    try {
+      const res = await api.get<{ success?: boolean; data?: any[] }>('/api/v1/auctions');
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      this.auctions = rows.map((a: any) => ({
+        id: String(a.id),
+        title: a.product_title ?? a.title ?? 'Enchère',
+        description: a.description ?? '',
+        currentBid: Number(a.current_price ?? a.starting_price ?? 0),
+        minBidIncrement: Number(a.min_increment ?? 1),
+        highestBidder: a.winner_username ?? a.highest_bidder ?? '—',
+        totalBids: Number(a.bid_count ?? 0),
+        endTime: a.ends_at ? new Date(a.ends_at).getTime() : Date.now(),
+        imageUrl: Array.isArray(a.product_images) && a.product_images[0] ? String(a.product_images[0]) : '',
+        category: a.category ?? 'Enchère Live',
+        sellerName: a.seller_username ?? '',
+        sellerAvatar: a.seller_avatar_url ?? '',
+        status: a.ends_at && new Date(a.ends_at).getTime() <= Date.now() ? 'ended' : 'live',
+      }));
+      this.notify();
+    } catch {
+      // Hors-ligne ou serveur arrêté
+    }
+    return this.auctions;
+  }
+
   public placeBid(auctionId: string, amount: number, bidderName: string): { success: boolean; message: string } {
     const auc = this.getAuctionById(auctionId);
     if (!auc) return { success: false, message: 'Enchère introuvable.' };
     if (auc.status === 'ended' || auc.endTime <= Date.now()) {
       return { success: false, message: 'Cette enchère est terminée !' };
     }
-
-    if (amount <= auc.currentBid) {
-      return { success: false, message: `L'enchère doit être supérieure à ${auc.currentBid} €` };
+    if (amount < auc.currentBid + auc.minBidIncrement) {
+      return { success: false, message: `Enchère minimum : ${auc.currentBid + auc.minBidIncrement}` };
     }
 
     auc.currentBid = amount;
     auc.highestBidder = bidderName;
     auc.totalBids += 1;
-
-    // Anti-Sniping Protocol: If bid within last 30s, extend timer by 30s
-    const timeLeft = auc.endTime - Date.now();
-    if (timeLeft < 30 * 1000) {
-      auc.endTime += 30 * 1000;
-    }
-
-    if (!this.bidHistories[auctionId]) {
-      this.bidHistories[auctionId] = [];
-    }
-    this.bidHistories[auctionId].unshift({
-      bidder: bidderName,
-      amount: amount,
-      timestamp: Date.now()
-    });
-
+    if (!this.bidHistories[auctionId]) this.bidHistories[auctionId] = [];
+    this.bidHistories[auctionId].unshift({ bidder: bidderName, amount, timestamp: Date.now() });
     this.notify();
-    return { success: true, message: `Surenchère de ${amount} € validée avec succès !` };
+
+    api.post(`/api/v1/auctions/${encodeURIComponent(auctionId)}/bid`, { amount }).catch(() => {/* */});
+    return { success: true, message: 'Enchère envoyée.' };
   }
 
   public subscribe(fn: () => void): () => void {

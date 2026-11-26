@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/order_provider.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../models/order.dart';
 
 class OrdersScreen extends ConsumerStatefulWidget {
@@ -182,7 +183,7 @@ class _OrderCard extends StatelessWidget {
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             ShaderMask(
               shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-              child: Text('${order.total.toStringAsFixed(0)} FCFA',
+              child: Text(CurrencyFormatter.format(order.total, currencyCode: order.currencyCode),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17, fontFamily: 'Syne')),
             ),
             Text(

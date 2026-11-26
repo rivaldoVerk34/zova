@@ -1,3 +1,10 @@
+// ============================================================
+// ZOVA Frontend — src/services/messageService.ts
+// Messagerie réelle connectée à /api/v1/messages (aucune donnée fictive).
+// ============================================================
+
+import { api } from './api';
+
 export interface DirectMessage {
   id: string;
   senderId: string;
@@ -25,73 +32,8 @@ export interface Conversation {
 }
 
 class MessageService {
-  private conversations: Conversation[] = [
-    {
-      id: 'conv-1',
-      participantName: 'Elena Vance (Creator Studio)',
-      participantAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-      isOnline: true,
-      unreadCount: 2,
-      lastMessage: 'Merci pour le cadeau durant le Live ! 🎁',
-      lastTimestamp: Date.now() - 1000 * 60 * 5
-    },
-    {
-      id: 'conv-2',
-      participantName: 'ProCamera Store Official',
-      participantAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
-      isOnline: false,
-      unreadCount: 0,
-      lastMessage: 'Votre commande #ZV-9841 est expédiée ! 🚚',
-      lastTimestamp: Date.now() - 1000 * 60 * 60 * 3
-    },
-    {
-      id: 'conv-3',
-      participantName: 'Alexandre_Paris',
-      participantAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80',
-      isOnline: true,
-      unreadCount: 0,
-      lastMessage: 'Tu as vu l\'enchère sur les sneakers Off-White ?',
-      lastTimestamp: Date.now() - 1000 * 60 * 60 * 12
-    }
-  ];
-
-  private messagesMap: Record<string, DirectMessage[]> = {
-    'conv-1': [
-      {
-        id: 'msg-101',
-        senderId: 'elena',
-        senderName: 'Elena Vance',
-        senderAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-        text: 'Bonjour ! Merci beaucoup d\'avoir rejoint mon Live Shopping aujourd\'hui.',
-        timestamp: Date.now() - 1000 * 60 * 20,
-        isMe: false
-      },
-      {
-        id: 'msg-102',
-        senderId: 'me',
-        senderName: 'Vous',
-        senderAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80',
-        text: 'Super présentation du casque ANC ! J\'ai adoré la démo.',
-        timestamp: Date.now() - 1000 * 60 * 15,
-        isMe: true
-      },
-      {
-        id: 'msg-103',
-        senderId: 'elena',
-        senderName: 'Elena Vance',
-        senderAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-        text: 'Merci pour le cadeau durant le Live ! 🎁 N\'hésite pas si tu as des questions.',
-        timestamp: Date.now() - 1000 * 60 * 5,
-        isMe: false,
-        productAttachment: {
-          title: 'Casque Studio ANC Ultra HD',
-          price: 189.0,
-          imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&auto=format&fit=crop&q=80'
-        }
-      }
-    ]
-  };
-
+  private conversations: Conversation[] = [];
+  private messagesMap: Record<string, DirectMessage[]> = {};
   private listeners: Array<() => void> = [];
 
   public getConversations(): Conversation[] {
@@ -102,31 +44,73 @@ class MessageService {
     return this.messagesMap[conversationId] || [];
   }
 
+  public async fetchConversations(): Promise<Conversation[]> {
+    try {
+      const res = await api.get<{ success?: boolean; data?: any[] }>('/api/v1/messages');
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      this.conversations = rows.map((c: any) => ({
+        id: String(c.id),
+        participantName: c.other_username || c.participant_name || 'Utilisateur',
+        participantAvatar: c.other_avatar_url || '',
+        isOnline: Boolean(c.is_online),
+        unreadCount: Number(c.unread_count ?? 0),
+        lastMessage: c.last_message ?? '',
+        lastTimestamp: c.last_message_at ? new Date(c.last_message_at).getTime() : Date.now(),
+      }));
+      this.notify();
+    } catch {
+      // Hors-ligne ou non authentifié : liste vide propre
+    }
+    return this.conversations;
+  }
+
+  public async fetchMessages(conversationId: string): Promise<DirectMessage[]> {
+    if (!conversationId) return [];
+    try {
+      const res = await api.get<{ success?: boolean; data?: any[] }>(`/api/v1/messages/${encodeURIComponent(conversationId)}`);
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      this.messagesMap[conversationId] = rows.map((m: any) => ({
+        id: String(m.id),
+        senderId: String(m.sender_id ?? ''),
+        senderName: m.sender_username ?? '',
+        senderAvatar: m.sender_avatar_url ?? '',
+        text: m.content ?? '',
+        timestamp: m.created_at ? new Date(m.created_at).getTime() : Date.now(),
+        isMe: Boolean(m.is_me),
+      }));
+      this.notify();
+    } catch {
+      // ignore
+    }
+    return this.getMessages(conversationId);
+  }
+
   public sendMessage(conversationId: string, text: string, tipAmount?: number): void {
+    if (!conversationId || !text.trim()) return;
     if (!this.messagesMap[conversationId]) {
       this.messagesMap[conversationId] = [];
     }
 
     const newMsg: DirectMessage = {
-      id: 'msg-' + Date.now(),
+      id: `msg-${Date.now()}`,
       senderId: 'me',
       senderName: 'Vous',
-      senderAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80',
-      text: text,
+      senderAvatar: '',
+      text,
       timestamp: Date.now(),
       isMe: true,
-      tipAmount: tipAmount
+      tipAmount,
     };
 
     this.messagesMap[conversationId].push(newMsg);
-
     const conv = this.conversations.find(c => c.id === conversationId);
     if (conv) {
       conv.lastMessage = text;
       conv.lastTimestamp = Date.now();
     }
-
     this.notify();
+
+    api.post(`/api/v1/messages/${encodeURIComponent(conversationId)}`, { content: text }).catch(() => {/* */});
   }
 
   public subscribe(fn: () => void): () => void {

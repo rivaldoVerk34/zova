@@ -1,46 +1,37 @@
+// ============================================================
+// ZOVA Frontend — src/services/donationService.ts
+// Campagnes humanitaires réelles connectées à /api/v1/charities (zéro donnée fictive).
+// ============================================================
+
 import { CharityCampaign } from '../types';
+import { api } from './api';
 import { walletService } from './walletService';
 
-const CAMPAIGNS: CharityCampaign[] = [
-  {
-    id: 'camp_1',
-    title: 'Reforestation Massive de l\'Amazonie',
-    organization: 'ONG Earth Re-Green Global',
-    targetAmount: 50000,
-    raisedAmount: 34250,
-    donorsCount: 1420,
-    category: 'Environnement',
-    imageUrl: 'https://images.unsplash.com/photo-1511497584788-876761c1298b?w=600&auto=format&fit=crop&q=80',
-    description: 'Objectif : Planter 100 000 arbres pour restaurer la biodiversité et combattre le réchauffement climatique.'
-  },
-  {
-    id: 'camp_2',
-    title: 'Accès à l\'Eau Potable en Zone Rurale',
-    organization: 'Water For All Foundation',
-    targetAmount: 30000,
-    raisedAmount: 21400,
-    donorsCount: 890,
-    category: 'Santé & Humanitaire',
-    imageUrl: 'https://images.unsplash.com/photo-1541544741938-0af808871cc0?w=600&auto=format&fit=crop&q=80',
-    description: 'Construction de puits solaires et de stations de purification d\'eau pour 15 villages.'
-  },
-  {
-    id: 'camp_3',
-    title: 'Éducation Numérique pour la Jeunesse',
-    organization: 'Global Tech Education Fund',
-    targetAmount: 25000,
-    raisedAmount: 18900,
-    donorsCount: 650,
-    category: 'Éducation',
-    imageUrl: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&auto=format&fit=crop&q=80',
-    description: 'Fourniture de tablettes, ordinateurs et formations en programmation aux écoles défavorisées.'
-  }
-];
-
 class DonationService {
-  private campaigns: CharityCampaign[] = CAMPAIGNS;
+  private campaigns: CharityCampaign[] = [];
 
   public getCampaigns(): CharityCampaign[] {
+    return this.campaigns;
+  }
+
+  public async fetchCampaigns(): Promise<CharityCampaign[]> {
+    try {
+      const res = await api.get<{ success?: boolean; data?: any[] }>('/api/v1/charities');
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      this.campaigns = rows.map((c: any) => ({
+        id: String(c.id),
+        title: c.name ?? c.title ?? '',
+        organization: c.organization ?? c.country ?? '',
+        targetAmount: Number(c.goal_amount ?? 0),
+        raisedAmount: Number(c.raised_amount ?? 0),
+        donorsCount: Number(c.donors_count ?? 0),
+        category: c.category ?? 'Impact',
+        imageUrl: c.logo_url ?? c.image_url ?? '',
+        description: c.description ?? '',
+      }));
+    } catch {
+      // Hors-ligne ou serveur arrêté
+    }
     return this.campaigns;
   }
 
@@ -55,6 +46,7 @@ class DonationService {
 
     campaign.raisedAmount += amount;
     campaign.donorsCount += 1;
+    api.post(`/api/v1/charities/${encodeURIComponent(campaignId)}/donate`, { amount }).catch(() => {/* */});
 
     return { success: true };
   }

@@ -55,3 +55,4 @@ CREATE TABLE IF NOT EXISTS seller_subscriptions (
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified_seller BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_seller_subscriptions_seller ON seller_subscriptions(seller_id);
+

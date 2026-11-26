@@ -1,79 +1,67 @@
-import { ApiResponse, ProductItem, ViewState } from '../types';
+// ============================================================
+// ZOVA Frontend — src/services/mockApi.ts
+// Client catalogue produits connecté à l'API réelle (/api/v1/products).
+// Aucun produit fictif ni image codée en dur.
+// ============================================================
 
-const API_BASE_URL = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_URL)
-  ? `${(import.meta as any).env.VITE_API_URL}/api/v1`
-  : 'http://localhost:3001/api/v1';
+import { ViewState } from '../types';
+import { api } from './api';
 
-export async function fetchProducts(simulatedState: ViewState, searchFilter: string = ''): Promise<ApiResponse<ProductItem[]>> {
-  if (simulatedState === 'error') {
-    return {
-      success: false,
-      error: {
-        code: 'API_GATEWAY_TIMEOUT',
-        message: 'Erreur réseau simulée (mode test de panne).',
-        details: 'Simulated Circuit Breaker error for test state UI resilience.'
-      },
-      meta: {
-        timestamp: new Date().toISOString(),
-        request_id: `req_${Math.random().toString(36).substring(2, 9)}`
-      }
-    };
+export interface ProductCardItem {
+  id: string;
+  title: string;
+  description: string;
+  price: number;
+  currency: string;
+  imageUrl: string;
+  category: string;
+  rating: number;
+  status: 'in_stock' | 'low_stock' | 'out_of_stock';
+}
+
+export interface ProductsResponse {
+  success: boolean;
+  data?: ProductCardItem[];
+  error?: { message: string; code?: string };
+}
+
+export async function fetchProducts(state: ViewState, searchQuery: string = ''): Promise<ProductsResponse> {
+  if (state === 'empty') {
+    return { success: true, data: [] };
   }
-
-  if (simulatedState === 'empty') {
-    return {
-      success: true,
-      data: [],
-      meta: {
-        timestamp: new Date().toISOString(),
-        request_id: `req_${Math.random().toString(36).substring(2, 9)}`
-      }
-    };
+  if (state === 'error') {
+    return { success: false, error: { message: 'Service catalogue indisponible', code: 'API_ERROR' } };
   }
 
   try {
-    const url = new URL(`${API_BASE_URL}/commerce/products`);
-    if (searchFilter.trim()) {
-      url.searchParams.set('q', searchFilter.trim());
-    }
+    const qs = new URLSearchParams();
+    if (searchQuery.trim()) qs.set('search', searchQuery.trim());
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const json = await api.get<{ success?: boolean; data?: any[] }>(`/api/v1/products${query}`);
+    const rows = Array.isArray(json?.data) ? json.data : [];
 
-    const response = await fetch(url.toString());
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
+    const mapped: ProductCardItem[] = rows.map((p: any) => {
+      const stock = Number(p.total_stock ?? p.stock ?? 10);
+      const status: ProductCardItem['status'] =
+        stock <= 0 ? 'out_of_stock' : stock <= 5 ? 'low_stock' : 'in_stock';
+      return {
+        id: String(p.id),
+        title: p.name ?? p.title ?? 'Produit',
+        description: p.description ?? '',
+        price: Number(p.base_price ?? p.price ?? 0),
+        currency: p.currency_code ?? 'USD',
+        imageUrl: p.image_url || p.primary_image || '',
+        category: p.category_name ?? p.category ?? 'Général',
+        rating: Number(p.rating ?? p.average_rating ?? 0),
+        status,
+      };
+    });
 
-    const json = await response.json();
-    const rawProducts = json.data || [];
-
-    const products: ProductItem[] = rawProducts.map((p: any) => ({
-      id: p.id,
-      title: p.title || p.name || 'Produit ZOVA',
-      category: p.category_name || p.category || 'Général',
-      price: parseFloat(p.base_price || p.price || 0),
-      rating: parseFloat(p.rating || 4.8),
-      stock: parseInt(p.stock || p.stock_quantity || 10, 10),
-      status: (p.stock || 10) > 10 ? 'in_stock' : (p.stock > 0 ? 'low_stock' : 'out_of_stock'),
-      imageUrl: p.image_url || p.primary_image || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop&q=80',
-      description: p.description || 'Produit authentique vérifié sur ZOVA Social Commerce.',
-    }));
-
+    return { success: true, data: mapped };
+  } catch (err: any) {
     return {
-      success: true,
-      data: products,
-      meta: {
-        timestamp: new Date().toISOString(),
-        request_id: `req_${Math.random().toString(36).substring(2, 9)}`
-      }
-    };
-  } catch (error: any) {
-    console.warn('⚠️ Requête backend /commerce/products échouée, retour d\'un tableau vide:', error);
-    return {
-      success: true,
-      data: [],
-      meta: {
-        timestamp: new Date().toISOString(),
-        request_id: `req_err_${Date.now()}`
-      }
+      success: false,
+      error: { message: err?.message || 'Impossible de charger les produits', code: 'NETWORK_ERROR' },
     };
   }
 }
