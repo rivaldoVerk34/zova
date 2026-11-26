@@ -27,20 +27,20 @@ export function renderHomeHero(onNavigate: (tab: string) => void): HTMLElement {
       <!-- Stats Grid -->
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1.25rem; background:var(--glass-bg); backdrop-filter:var(--glass-blur); border:1px solid var(--glass-border); padding:1.5rem; border-radius:var(--radius-xl); box-shadow:var(--glass-shadow);">
         <div>
-          <div style="font-size:2rem; font-weight:800; color:var(--color-primary);">10,000,000+</div>
-          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Utilisateurs Actifs</div>
+          <div style="font-size:2rem; font-weight:800; color:var(--color-primary);">Social Commerce</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Achats en Live Streaming</div>
         </div>
         <div>
-          <div style="font-size:2rem; font-weight:800; color:var(--color-success);">2.4M €</div>
-          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Dons Reversés aux ONGs</div>
+          <div style="font-size:2rem; font-weight:800; color:var(--color-success);">Tontine 22e</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Épargne Collective Numérique</div>
         </div>
         <div>
-          <div style="font-size:2rem; font-weight:800; color:var(--color-warning);">45 ms</div>
-          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Latence Réseau P99</div>
+          <div style="font-size:2rem; font-weight:800; color:var(--color-warning);">Séquestre</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Paiements Sécurisés QR</div>
         </div>
         <div>
-          <div style="font-size:2rem; font-weight:800; color:var(--color-accent);">99.99 %</div>
-          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Disponibilité Système</div>
+          <div style="font-size:2rem; font-weight:800; color:var(--color-accent);">Enchères Live</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); font-weight:500;">Ventes aux Enchères en Temps Réel</div>
         </div>
       </div>
     </div>
@@ -50,7 +50,7 @@ export function renderHomeHero(onNavigate: (tab: string) => void): HTMLElement {
   if (actionsContainer) {
     if (!isAuth) {
       const registerBtn = createButton({
-        label: 'Créer un Compte Gratuit (+150€ Bonus)',
+        label: 'Créer un Compte Gratuit',
         variant: 'primary',
         size: 'lg',
         iconLeft: '🚀',

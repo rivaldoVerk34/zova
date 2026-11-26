@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import '../../../../core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
-import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/services/secure_storage_service.dart';
 
 const _auctionGradient = LinearGradient(colors: [Color(0xFF1a0010), Color(0xFF0a0020), Color(0xFF06060E)], begin: Alignment.topLeft, end: Alignment.bottomRight);
 const _accentColor = Color(0xFFFF6B00);
@@ -47,23 +46,285 @@ class AuctionsListScreen extends ConsumerWidget {
         Expanded(child: async.when(
           loading: () => const Center(child: CircularProgressIndicator(color: _accentColor, strokeWidth: 2)),
           error: (_, __) => const Center(child: Text('Erreur', style: TextStyle(color: Colors.white))),
-          data: (auctions) => auctions.isEmpty
-            ? const EmptyState(
-                icon: Icons.gavel_rounded,
-                title: 'Aucune enchère active',
-                subtitle: 'Les enchères live apparaîtront ici',
-                accentColor: _accentColor,
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16,0,16,24),
-                itemCount: auctions.length,
-                itemBuilder: (_, i) => _AuctionCard(
-                  auction: auctions[i] as Map<String,dynamic>,
-                  onTap: () => context.push('/auction/${auctions[i]['id']}'),
+          data: (auctions) => RefreshIndicator(
+            color: _accentColor,
+            backgroundColor: const Color(0xFF131320),
+            onRefresh: () => ref.refresh(_auctionsProvider.future),
+            child: auctions.isEmpty
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    SizedBox(height: 120),
+                    EmptyState(
+                      icon: Icons.gavel_rounded,
+                      title: 'Aucune enchère active',
+                      subtitle: 'Les enchères live apparaîtront ici',
+                      accentColor: _accentColor,
+                    ),
+                  ],
+                )
+              : ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                  itemCount: auctions.length,
+                  itemBuilder: (_, i) => _AuctionCard(
+                    auction: auctions[i] as Map<String,dynamic>,
+                    onTap: () => context.push('/auction/${auctions[i]['id']}'),
+                  ),
                 ),
-              ),
+          ),
         )),
       ])),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: _accentColor,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Créer', style: TextStyle(fontWeight: FontWeight.w700)),
+        onPressed: () => _showCreateAuctionSheet(context, ref),
+      ),
+    );
+  }
+
+  void _showCreateAuctionSheet(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0E0E18),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _CreateAuctionSheet(
+        onCreated: () => ref.invalidate(_auctionsProvider),
+      ),
+    );
+  }
+}
+
+class _CreateAuctionSheet extends ConsumerStatefulWidget {
+  final VoidCallback onCreated;
+  const _CreateAuctionSheet({required this.onCreated});
+  @override
+  ConsumerState<_CreateAuctionSheet> createState() => _CreateAuctionSheetState();
+}
+
+class _CreateAuctionSheetState extends ConsumerState<_CreateAuctionSheet> {
+  final _priceCtrl = TextEditingController();
+  final _incCtrl = TextEditingController(text: '5');
+  int _durationMinutes = 60;
+  List<dynamic> _products = [];
+  String? _selectedProductId;
+  bool _loadingProducts = true;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  @override
+  void dispose() {
+    _priceCtrl.dispose();
+    _incCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final res = await ref.read(zovaApiProvider).getMyProducts(limit: 50);
+      final items = (res['products'] as List?) ?? (res['items'] as List?) ?? [];
+      if (mounted) {
+        setState(() {
+          _products = items;
+          if (items.isNotEmpty) {
+            _selectedProductId = items.first['id']?.toString();
+          }
+          _loadingProducts = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingProducts = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_selectedProductId == null) {
+      setState(() => _error = 'Sélectionnez un produit à mettre aux enchères');
+      return;
+    }
+    final price = double.tryParse(_priceCtrl.text.trim());
+    final inc = double.tryParse(_incCtrl.text.trim());
+    if (price == null || price <= 0) {
+      setState(() => _error = 'Prix de départ invalide');
+      return;
+    }
+    if (inc == null || inc <= 0) {
+      setState(() => _error = 'Incrément minimum invalide');
+      return;
+    }
+    setState(() { _submitting = true; _error = null; });
+    try {
+      await ref.read(zovaApiProvider).createAuction(
+        productId: _selectedProductId!,
+        startingPrice: price,
+        minIncrement: inc,
+        durationMinutes: _durationMinutes,
+      );
+      widget.onCreated();
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enchère créée avec succès !'), backgroundColor: ZovaColors.success),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceAll('ZovaApiException: ', '').replaceAll('Exception: ', '');
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 20;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+          ),
+          const SizedBox(height: 16),
+          const Text('Lancer une enchère live 🔨', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+          const SizedBox(height: 14),
+          if (_loadingProducts)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator(color: _accentColor, strokeWidth: 2)),
+            )
+          else if (_products.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFF131320), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.inventory_2_outlined, color: _accentColor, size: 20),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text('Aucun produit dans votre boutique.', style: TextStyle(color: Colors.white70, fontSize: 13))),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      context.push('/seller/products');
+                    },
+                    child: const Text('Ajouter', style: TextStyle(color: _accentColor, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            DropdownButtonFormField<String>(
+              value: _selectedProductId,
+              dropdownColor: const Color(0xFF131320),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              decoration: InputDecoration(
+                labelText: 'Produit',
+                labelStyle: const TextStyle(color: Colors.white60),
+                filled: true,
+                fillColor: const Color(0xFF131320),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1e1e2e))),
+              ),
+              items: _products.map((p) {
+                final id = p['id']?.toString() ?? '';
+                final name = p['name']?.toString() ?? p['title']?.toString() ?? 'Produit';
+                return DropdownMenuItem(value: id, child: Text(name, overflow: TextOverflow.ellipsis));
+              }).toList(),
+              onChanged: (v) => setState(() => _selectedProductId = v),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _priceCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Prix de départ (\$)',
+                      labelStyle: const TextStyle(color: Colors.white60),
+                      filled: true,
+                      fillColor: const Color(0xFF131320),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1e1e2e))),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _incCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Incrément min (\$)',
+                      labelStyle: const TextStyle(color: Colors.white60),
+                      filled: true,
+                      fillColor: const Color(0xFF131320),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1e1e2e))),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              value: _durationMinutes,
+              dropdownColor: const Color(0xFF131320),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              decoration: InputDecoration(
+                labelText: 'Durée',
+                labelStyle: const TextStyle(color: Colors.white60),
+                filled: true,
+                fillColor: const Color(0xFF131320),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1e1e2e))),
+              ),
+              items: const [
+                DropdownMenuItem(value: 15, child: Text('15 minutes')),
+                DropdownMenuItem(value: 60, child: Text('1 heure')),
+                DropdownMenuItem(value: 360, child: Text('6 heures')),
+                DropdownMenuItem(value: 1440, child: Text('24 heures')),
+              ],
+              onChanged: (v) { if (v != null) setState(() => _durationMinutes = v); },
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: const TextStyle(color: ZovaColors.error, fontSize: 12)),
+          ],
+          if (_products.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _accentColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Démarrer l\'enchère', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -256,25 +517,35 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     });
   }
 
-  static String get _socketBaseUrl =>
-    kIsWeb ? 'http://localhost:3001' : 'https://race-mullets-bobbed.ngrok-free.dev';
-
-  void _connectSocket() {
+  Future<void> _connectSocket() async {
     try {
-      _socket = IO.io(_socketBaseUrl, IO.OptionBuilder()
-        .setTransports(['websocket']).disableAutoConnect().build());
-      _socket!.connect();
-      _socket!.emit('auction:join', widget.auctionId);
+      final token = await SecureStorageService.instance.read(key: 'access_token');
+      if (!mounted) return;
+      _socket = IO.io(
+        zovaSocketBaseUrl,
+        IO.OptionBuilder()
+          .setTransports(['websocket'])
+          .disableAutoConnect()
+          .setAuth({'token': token ?? ''})
+          .build(),
+      );
+      _socket!.onConnect((_) {
+        _socket?.emit('auction:join', widget.auctionId);
+      });
       _socket!.on('auction:bid', (data) {
         if (!mounted) return;
         final d = data as Map;
         setState(() {
           _currentPrice = double.tryParse(d['currentPrice']?.toString() ?? '0') ?? 0;
           _bidCount = int.tryParse(d['bidCount']?.toString() ?? '0') ?? 0;
+          if (d['endsAt'] != null && _auction != null) {
+            _auction!['ends_at'] = d['endsAt'].toString();
+          }
           _bids.insert(0, {'bidder_username': d['bidder'], 'amount': d['amount'], 'created_at': d['timestamp']});
         });
         HapticFeedback.lightImpact();
       });
+      _socket!.connect();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -463,17 +734,18 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
               ),
             ),
 
-            // 1-Tap Quick Bid Buttons
+            // 1-Tap Quick Bid Buttons (proportionnels à minInc)
             Row(
-              children: [500, 1000, 2500, 5000].map((step) {
+              children: [minInc, minInc * 2, minInc * 5, minInc * 10].map((step) {
+                final stepLabel = step % 1 == 0 ? step.toStringAsFixed(0) : step.toStringAsFixed(2);
                 return Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: GestureDetector(
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        final newBid = minNext + step;
-                        _bidCtrl.text = newBid.toStringAsFixed(0);
+                        final newBid = _currentPrice + step;
+                        _bidCtrl.text = newBid % 1 == 0 ? newBid.toStringAsFixed(0) : newBid.toStringAsFixed(2);
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 7),
@@ -484,7 +756,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
                         ),
                         child: Center(
                           child: Text(
-                            '+$step',
+                            '+\$$stepLabel',
                             style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -544,6 +816,56 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
               ),
             ]),
           ]),
+        )
+        else Container(
+          padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.of(context).padding.bottom + 16),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0E0E18),
+            border: Border(top: BorderSide(color: Color(0xFF1e1e2e))),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          winner != null ? Icons.emoji_events_rounded : Icons.gavel_rounded,
+                          color: winner != null ? const Color(0xFFFFD700) : Colors.grey,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          winner != null ? 'Adjugée à @$winner' : 'Enchère terminée',
+                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Prix final : \$${_currentPrice.toStringAsFixed(2)}',
+                      style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _accentColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => context.push('/orders'),
+                icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                label: const Text('Mes commandes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+            ],
+          ),
         ),
       ]),
     );

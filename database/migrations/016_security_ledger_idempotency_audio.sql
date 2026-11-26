@@ -66,3 +66,4 @@ BEGIN
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS voice_waveform JSONB;
   END IF;
 END $$;
+

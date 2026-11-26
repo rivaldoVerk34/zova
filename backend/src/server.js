@@ -191,6 +191,16 @@ io.on('connection', (socket) => {
     socket.to(`conv:${conversationId}`).emit('stop_typing', { userId: authUserId });
   });
 
+  socket.on('auction:join', (auctionId) => {
+    if (!auctionId || typeof auctionId !== 'string') return;
+    socket.join(`auction:${auctionId}`);
+  });
+
+  socket.on('auction:leave', (auctionId) => {
+    if (!auctionId || typeof auctionId !== 'string') return;
+    socket.leave(`auction:${auctionId}`);
+  });
+
   socket.on('disconnect', () => {
     console.log('🔌 Socket déconnecté:', socket.id);
   });

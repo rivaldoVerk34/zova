@@ -132,14 +132,14 @@ export function renderWalletPage(): HTMLElement {
     if (balanceElem) {
       balanceElem.textContent = formatPrice(res.balance);
     }
-    const syncStatus = container.querySelector('#sync-status');
+    const syncStatus = container.querySelector<HTMLElement>('#sync-status');
     if (syncStatus) {
       syncStatus.textContent = '✓ À jour';
       syncStatus.style.color = 'var(--color-success)';
     }
     renderTransactions(res.transactions);
   }).catch(() => {
-    const syncStatus = container.querySelector('#sync-status');
+    const syncStatus = container.querySelector<HTMLElement>('#sync-status');
     if (syncStatus) {
       syncStatus.textContent = 'Mode local / hors-ligne';
     }

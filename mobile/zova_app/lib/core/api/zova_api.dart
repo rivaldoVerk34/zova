@@ -21,6 +21,12 @@ String get _baseUrl {
   return 'http://localhost:3001/api/v1';
 }
 
+/// URL racine Socket.IO dérivée de l'URL API (sans le suffixe `/api/v1`).
+String get zovaSocketBaseUrl {
+  final base = _baseUrl;
+  return base.endsWith('/api/v1') ? base.substring(0, base.length - 7) : base;
+}
+
 final zovaApiProvider = Provider<ZovaApi>((ref) => ZovaApi());
 
 class ZovaApiException implements Exception {
@@ -1087,6 +1093,30 @@ class ZovaApi {
     } on DioException catch (e) {
       final d = e.response?.data;
       throw ZovaApiException(message: d?['error']?['message'] ?? 'Erreur enchère', code: 'BID_ERROR', status: e.response?.statusCode ?? 0);
+    }
+  }
+
+  Future<Map<String, dynamic>> createAuction({
+    required String productId,
+    required double startingPrice,
+    double minIncrement = 1,
+    int durationMinutes = 60,
+  }) async {
+    try {
+      final res = await _dio.post('/auctions', data: {
+        'productId': productId,
+        'startingPrice': startingPrice,
+        'minIncrement': minIncrement,
+        'durationMinutes': durationMinutes,
+      });
+      if (res.data['success'] == true) {
+        return (res.data['data'] as Map<String, dynamic>?) ?? {};
+      }
+      throw ZovaApiException(message: 'Erreur création enchère', code: 'AUCTION_CREATE_ERROR', status: res.statusCode ?? 0);
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      final msg = d?['error']?['message'] ?? d?['message'] ?? 'Erreur création enchère';
+      throw ZovaApiException(message: msg, code: 'AUCTION_CREATE_ERROR', status: e.response?.statusCode ?? 0);
     }
   }
 
