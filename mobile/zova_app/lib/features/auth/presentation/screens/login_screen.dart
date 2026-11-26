@@ -208,7 +208,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
 
                           // Bouton Connexion
                           _buildLoginButton(),
-                          _buildBiometricLogin(),
+                          const SizedBox(height: 16),
+
+                          // Accès invité réel vers le flux public
+                          Center(
+                            child: GestureDetector(
+                              onTap: () => context.go('/feed'),
+                              child: const Text(
+                                'Explorer en mode invité →',
+                                style: TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: 20),
 
                           // Aller à l'inscription
@@ -225,39 +240,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       ]),
     );
   }
-
-  Widget _buildBiometricLogin() => GestureDetector(
-    onTap: () {
-      HapticFeedback.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Authentification biométrique Face ID / Empreinte active...'),
-          backgroundColor: Color(0xFF7B4DFF),
-          duration: Duration(seconds: 1),
-        ),
-      );
-    },
-    child: Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF141A28),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF00F0C8).withOpacity(0.3)),
-      ),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.fingerprint_rounded, color: Color(0xFF00F0C8), size: 22),
-          SizedBox(width: 8),
-          Text(
-            'Connexion Rapide avec Face ID / Empreinte',
-            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _buildHeader() => Column(
     crossAxisAlignment: CrossAxisAlignment.center,

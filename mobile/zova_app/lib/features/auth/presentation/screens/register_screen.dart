@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,7 +168,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
                           child: const Text('ZOVA', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'Syne', letterSpacing: -1.2)),
                         ),
                         const SizedBox(height: 8),
-                        const Text('Créer un Compte Élite', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+                        const Text('Créer votre compte ZOVA', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -214,9 +215,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
                               style: TextStyle(color: ZovaColors.text2Dark, fontSize: 13, height: 1.4),
                               children: [
                                 const TextSpan(text: 'J\'accepte les '),
-                                TextSpan(text: 'Conditions d\'utilisation', style: const TextStyle(color: ZovaColors.primary, fontWeight: FontWeight.w600)),
+                                TextSpan(
+                                  text: 'Conditions d\'utilisation',
+                                  style: const TextStyle(color: ZovaColors.primary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                                  recognizer: TapGestureRecognizer()..onTap = () => _showLegalDialog(
+                                    'Conditions d\'utilisation ZOVA',
+                                    '1. Transactions sécurisées par séquestre : les fonds sont conservés jusqu\'à la confirmation de livraison (QR code ou validation).\n\n'
+                                    '2. Respect des règles commerciales : les vendeurs s\'engagent à livrer des produits conformes et authentiques.\n\n'
+                                    '3. Frais transparents : 5% sur les ventes, 8% sur les enchères (5% pour les Vendeurs Certifiés Or).',
+                                  ),
+                                ),
                                 const TextSpan(text: ' et la '),
-                                TextSpan(text: 'Politique de confidentialité', style: const TextStyle(color: ZovaColors.primary, fontWeight: FontWeight.w600)),
+                                TextSpan(
+                                  text: 'Politique de confidentialité',
+                                  style: const TextStyle(color: ZovaColors.primary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                                  recognizer: TapGestureRecognizer()..onTap = () => _showLegalDialog(
+                                    'Politique de confidentialité ZOVA',
+                                    '• Chiffrement : vos mots de passe sont hachés et vos sessions protégées par jetons JWT et stockage sécurisé.\n\n'
+                                    '• Messagerie privée : l\'accès aux conversations et canaux temps réel est strictement réservé aux participants vérifiés.\n\n'
+                                    '• Vos données personnelles et bancaires ne sont jamais revendues à des tiers.',
+                                  ),
+                                ),
                                 const TextSpan(text: ' de ZOVA'),
                               ],
                             ))),
@@ -277,6 +296,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
           ),
         ),
       ]),
+    );
+  }
+
+  void _showLegalDialog(String title, String body) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101626),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: Colors.white.withOpacity(0.12)),
+        ),
+        title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+        content: SingleChildScrollView(
+          child: Text(body, style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fermer', style: TextStyle(color: Color(0xFF00F0C8), fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
     );
   }
 
