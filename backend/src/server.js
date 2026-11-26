@@ -102,7 +102,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Device-ID', 'X-Device-Type', 'X-Client-Platform', 'ngrok-skip-browser-warning'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-ID', 'X-Device-ID', 'X-Device-Type', 'X-Client-Platform', 'ngrok-skip-browser-warning'],
 }));
 
 app.options('*', cors());

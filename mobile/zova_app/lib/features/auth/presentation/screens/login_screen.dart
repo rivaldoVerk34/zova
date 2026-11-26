@@ -118,6 +118,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     return Scaffold(
       backgroundColor: const Color(0xFF080C14),
       body: Stack(children: [
+        // Image de fond immersive + voile sombre dégradé
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/zova_hero_banner.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+          ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFF080C14).withOpacity(0.72),
+                  const Color(0xFF080C14).withOpacity(0.86),
+                  const Color(0xFF080C14).withOpacity(0.96),
+                ],
+              ),
+            ),
+          ),
+        ),
         // Fond lumineux néon
         Positioned(top: -120, right: -100,
           child: Container(width: 400, height: 400,

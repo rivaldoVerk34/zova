@@ -97,6 +97,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
     return Scaffold(
       backgroundColor: const Color(0xFF080C14),
       body: Stack(children: [
+        // Image de fond immersive + voile sombre dégradé
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/zova_hero_banner.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+          ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFF080C14).withOpacity(0.74),
+                  const Color(0xFF080C14).withOpacity(0.88),
+                  const Color(0xFF080C14).withOpacity(0.96),
+                ],
+              ),
+            ),
+          ),
+        ),
         Positioned(top: -80, left: -60,
           child: Container(width: 320, height: 320,
             decoration: BoxDecoration(shape: BoxShape.circle,
@@ -158,7 +181,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
                             children: [
                               Icon(Icons.shield_outlined, color: Color(0xFF00F0C8), size: 14),
                               SizedBox(width: 6),
-                              Text('Protection Séquestre 100% Active • Rejoint +2M de membres', style: TextStyle(color: Color(0xFF00F0C8), fontSize: 11, fontWeight: FontWeight.w600)),
+                              Text('Protection Séquestre 100% Active • KYC Vérifié', style: TextStyle(color: Color(0xFF00F0C8), fontSize: 11, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
