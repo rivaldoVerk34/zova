@@ -358,7 +358,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
             Icon(Icons.security_rounded, color: Color(0xFF00E5A0), size: 16),
             SizedBox(width: 6),
             Text(
-              'Sécurité Garantie • +2M d\'utilisateurs • 50+ Devises',
+              'Séquestre 100% Sécurisé • KYC Vérifié • Multi-Devises',
               style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11, fontWeight: FontWeight.w500),
             ),
           ],

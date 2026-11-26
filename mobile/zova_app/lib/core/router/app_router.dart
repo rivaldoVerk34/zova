@@ -44,6 +44,9 @@ import '../../features/discover/presentation/screens/escrow_qr_scanner_screen.da
 import '../../features/admin/presentation/screens/admin_disputes_screen.dart';
 import '../../features/profile/presentation/screens/verification_request_screen.dart';
 import '../../features/subscription/presentation/screens/premium_subscription_screen.dart';
+import '../../features/messages/presentation/screens/assistant_entry_screen.dart';
+import '../../features/commerce/presentation/screens/group_deal_screen.dart';
+import '../../features/seller/presentation/screens/seller_pro_screen.dart';
 
 
 class _AuthNotifier extends ChangeNotifier {
@@ -122,6 +125,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/escrow/qr',     builder: (_, __) => const EscrowQrScannerScreen()),
       GoRoute(path: '/verification',  builder: (_, __) => const VerificationRequestScreen()),
       GoRoute(path: '/premium',       builder: (_, __) => const PremiumSubscriptionScreen()),
+      GoRoute(path: '/assistant',     builder: (_, __) => const AssistantEntryScreen()),
+      GoRoute(path: '/seller-pro',    builder: (_, __) => const SellerProScreen()),
+      GoRoute(
+        path: '/group-deal',
+        builder: (_, state) {
+          final extra = (state.extra as Map<String, dynamic>?) ?? {};
+          return GroupDealScreen(
+            productId: extra['productId'] as String? ?? (state.uri.queryParameters['productId'] ?? ''),
+            existingDealId: extra['dealId'] as String?,
+          );
+        },
+      ),
       GoRoute(
         path: '/promote',
         builder: (_, state) {

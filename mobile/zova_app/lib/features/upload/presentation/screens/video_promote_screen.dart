@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../../core/api/zova_api.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/colors.dart';
 
 class VideoPromoteScreen extends ConsumerStatefulWidget {
   final String videoId;
@@ -305,11 +305,11 @@ class _VideoPromoteScreenState extends ConsumerState<VideoPromoteScreen> with Si
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       const SizedBox(height: 6),
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.flash_on_rounded, size: 14, color: ZovaColors.gold),
-                          SizedBox(width: 4),
-                          Text('Algorithme de reach ultra-prioritaire', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                          const Icon(Icons.flash_on_rounded, size: 14, color: ZovaColors.gold),
+                          const SizedBox(width: 4),
+                          const Text('Algorithme de reach ultra-prioritaire', style: TextStyle(color: Colors.white60, fontSize: 11)),
                         ],
                       ),
                     ],
@@ -342,8 +342,8 @@ class _VideoPromoteScreenState extends ConsumerState<VideoPromoteScreen> with Si
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1F1F35), Color(0xFF161626)],
+              gradient: LinearGradient(
+                colors: [const Color(0xFF1F1F35), const Color(0xFF161626)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -624,4 +624,3 @@ class _VideoPromoteScreenState extends ConsumerState<VideoPromoteScreen> with Si
     return count.toString();
   }
 }
-

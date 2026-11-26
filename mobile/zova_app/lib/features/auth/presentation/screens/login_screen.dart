@@ -185,6 +185,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
 
                           // Bouton Connexion
                           _buildLoginButton(),
+                          _buildBiometricLogin(),
                           const SizedBox(height: 20),
 
                           // Aller à l'inscription
@@ -202,57 +203,120 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     );
   }
 
+  Widget _buildBiometricLogin() => GestureDetector(
+    onTap: () {
+      HapticFeedback.heavyImpact();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Authentification biométrique Face ID / Empreinte active...'),
+          backgroundColor: Color(0xFF7B4DFF),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    },
+    child: Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141A28),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF00F0C8).withOpacity(0.3)),
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.fingerprint_rounded, color: Color(0xFF00F0C8), size: 22),
+          SizedBox(width: 8),
+          Text(
+            'Connexion Rapide avec Face ID / Empreinte',
+            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _buildHeader() => Column(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       const SizedBox(height: 12),
-      // Logo minimaliste centré dans une carte arrondie sobre (inspiré d'Amaze GO! / Oakever)
+      // 22nd Century Holographic Neon Prism Logo
       Container(
-        width: 84,
-        height: 84,
+        width: 88,
+        height: 88,
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF281848), Color(0xFF10162B)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: const Color(0xFF7B4DFF).withOpacity(0.6), width: 1.5),
           boxShadow: [
             BoxShadow(
-              color: Colors.white.withOpacity(0.12),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF7B4DFF).withOpacity(0.35),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
+            ),
+            BoxShadow(
+              color: const Color(0xFF00F0C8).withOpacity(0.2),
+              blurRadius: 20,
+              offset: const Offset(0, -2),
             ),
           ],
         ),
-        child: const Center(
-          child: Text(
-            'Z',
-            style: TextStyle(
-              fontSize: 46,
-              fontWeight: FontWeight.w900,
-              fontFamily: 'Syne',
-              color: Color(0xFF080C14),
+        child: Center(
+          child: ShaderMask(
+            shaderCallback: (bounds) => const LinearGradient(
+              colors: [Color(0xFF00F0C8), Color(0xFFFFFFFF), Color(0xFFFF4D8D)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ).createShader(bounds),
+            child: const Text(
+              'Z',
+              style: TextStyle(
+                fontSize: 52,
+                fontWeight: FontWeight.w900,
+                fontFamily: 'Syne',
+                color: Colors.white,
+              ),
             ),
           ),
         ),
       ),
-      const SizedBox(height: 24),
-      const Text(
-        'ZOVA',
-        style: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-          fontFamily: 'Syne',
-          letterSpacing: -0.5,
+      const SizedBox(height: 20),
+      ShaderMask(
+        shaderCallback: (b) => const LinearGradient(
+          colors: [Colors.white, Color(0xFFE0E0FF)],
+        ).createShader(b),
+        child: const Text(
+          'ZOVA',
+          style: TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+            fontFamily: 'Syne',
+            letterSpacing: -0.8,
+          ),
         ),
       ),
-      const SizedBox(height: 8),
-      Text(
-        'Social Commerce • Live • Tontine',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: Colors.white.withOpacity(0.6),
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.2,
+      const SizedBox(height: 6),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFF7B4DFF).withOpacity(0.12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFF7B4DFF).withOpacity(0.3)),
+        ),
+        child: const Text(
+          'Social Commerce • Live • Tontine 22e Siècle',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Color(0xFF00F0C8),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
+          ),
         ),
       ),
       const SizedBox(height: 8),

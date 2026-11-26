@@ -10,8 +10,9 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _ctrl;
+  late AnimationController _ringCtrl;
   late Animation<double> _fade;
   late Animation<double> _scale;
 
@@ -19,6 +20,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void initState() {
     super.initState();
     _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _ringCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
     _fade  = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
     _scale = Tween<double>(begin: 0.88, end: 1.0).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack));
     _ctrl.forward();
@@ -39,6 +41,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   void dispose() {
     _ctrl.dispose();
+    _ringCtrl.dispose();
     super.dispose();
   }
 
@@ -81,31 +84,51 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       children: [
                         const Spacer(flex: 3),
 
-                        // Card Logo Chic (Style Amaze GO / Brand Mark International)
-                        Container(
-                          width: 108,
-                          height: 108,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(32),
-                            boxShadow: [
-                              BoxShadow(
-                                color: ZovaColors.primary.withOpacity(0.35),
-                                blurRadius: 40,
-                                offset: const Offset(0, 12),
+                        // Anneau Holographique Rotatif 22e Siècle + Logo
+                        SizedBox(
+                          width: 136,
+                          height: 136,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              RotationTransition(
+                                turns: _ringCtrl,
+                                child: CustomPaint(
+                                  size: const Size(136, 136),
+                                  painter: _HolographicRingPainter(),
+                                ),
                               ),
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.2),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
+                              Container(
+                                width: 104,
+                                height: 104,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF101626),
+                                  borderRadius: BorderRadius.circular(30),
+                                  border: Border.all(
+                                    color: const Color(0xFF00FFD1).withOpacity(0.35),
+                                    width: 1.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF00FFD1).withOpacity(0.28),
+                                      blurRadius: 32,
+                                      spreadRadius: 2,
+                                    ),
+                                    BoxShadow(
+                                      color: const Color(0xFF7C3AED).withOpacity(0.25),
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: CustomPaint(
+                                    size: const Size(54, 54),
+                                    painter: _ZovaLogoPainter(),
+                                  ),
+                                ),
                               ),
                             ],
-                          ),
-                          child: Center(
-                            child: CustomPaint(
-                              size: const Size(56, 56),
-                              painter: _ZovaLogoPainter(),
-                            ),
                           ),
                         ),
                         const SizedBox(height: 36),
@@ -222,6 +245,30 @@ class _ZovaLogoPainter extends CustomPainter {
       ..close();
 
     canvas.drawPath(arrowPath, arrowPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HolographicRingPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(4, 4, size.width - 8, size.height - 8);
+    final paint = Paint()
+      ..shader = const SweepGradient(
+        colors: [
+          Color(0xFF00FFD1),
+          Color(0xFF7C3AED),
+          Color(0xFFFF2A85),
+          Color(0xFF00FFD1),
+        ],
+      ).createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(rect, 0, 4.7, false, paint);
   }
 
   @override

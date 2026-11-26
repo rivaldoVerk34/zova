@@ -40,29 +40,71 @@ class TontineScreen extends ConsumerWidget {
               child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18))),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [Color(0xFF00D4AA), Color(0xFF00A878)]).createShader(b),
-              child: const Text('Tontine Digitale 🤝', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
-            Text('Commandez ensemble, payez votre part', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 11)),
+            ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [Color(0xFF00F0FF), Color(0xFF00D4AA)]).createShader(b),
+              child: const Text('Tontines & Paiement 4x 🤝', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
+            Text('Épargne collective & Achats échelonnés sans frais', style: GoogleFonts.dmSans(color: ZovaColors.text3Dark, fontSize: 11)),
           ])),
         ])),
 
-        // Banner explicatif
+        // 22nd Century Split-Pay & Escrow Interactive Banner
         Padding(padding: const EdgeInsets.fromLTRB(16,0,16,16), child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF00D4AA20), Color(0xFF00A87810)]),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF00D4AA40)),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF002820), Color(0xFF07141E)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFF00D4AA).withOpacity(0.4)),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF00D4AA).withOpacity(0.12), blurRadius: 16, offset: const Offset(0, 4)),
+            ],
           ),
-          child: Row(children: [
-            const Text('🤝', style: TextStyle(fontSize: 28)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Comment ça marche ?', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 3),
-              Text('Rejoins un groupe, paie ta part via Mobile Money. Quand le groupe est complet, la commande est passée automatiquement.', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 11, height: 1.4)),
-            ])),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00D4AA).withOpacity(0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.bolt_rounded, color: Color(0xFF00D4AA), size: 20),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Payer en 4x Sans Frais (0% Intérêt)', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                      Text('Financez vos achats groupés avec la protection Séquestre', style: TextStyle(color: Color(0xFF00E5A0), fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black38,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white10),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('1ère mensualité : 25%', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    Text('•', style: TextStyle(color: Colors.white38)),
+                    Text('Livraison garantie', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    Text('•', style: TextStyle(color: Colors.white38)),
+                    Text('Zéro frais bancaires', style: TextStyle(color: Color(0xFF00D4AA), fontSize: 11, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         )),
 
         Expanded(child: async.when(

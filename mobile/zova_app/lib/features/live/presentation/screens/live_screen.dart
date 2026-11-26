@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -612,6 +613,7 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
   String? _error;
   Timer? _battlePoller;
   Map<String, dynamic>? _activeBattle;
+  Map<String, dynamic>? _pinnedSuperChat;
 
   @override
   void initState() { super.initState(); _join(); }
@@ -641,13 +643,27 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
 
   void _startBattlePolling() {
     _battlePoller?.cancel();
-    _battlePoller = Timer.periodic(const Duration(seconds: 3), (_) async {
-      try {
-        final liveId = widget.live['id'] as String? ?? '';
-        final battle = await ref.read(zovaApiProvider).getActiveBattle(liveId);
-        if (mounted) setState(() => _activeBattle = battle);
-      } catch (_) {}
-    });
+    _pollLiveExtras();
+    _battlePoller = Timer.periodic(const Duration(seconds: 3), (_) => _pollLiveExtras());
+  }
+
+  Future<void> _pollLiveExtras() async {
+    final liveId = widget.live['id'] as String? ?? '';
+    if (liveId.isEmpty) return;
+    try {
+      final api = ref.read(zovaApiProvider);
+      final battle = await api.getActiveBattle(liveId);
+      final scRes = await api.get('/live/$liveId/super-chat');
+      final scList = (scRes.data['data'] as List?) ?? [];
+      if (mounted) {
+        setState(() {
+          _activeBattle = battle;
+          _pinnedSuperChat = scList.isNotEmpty
+              ? Map<String, dynamic>.from(scList.first as Map)
+              : null;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -711,19 +727,78 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
             child: _PKBattleBar(battle: _activeBattle!),
           ),
 
-        // Chat
+        // Chat + Super-Chat épinglé
         Positioned(bottom: 80, left: 16, right: 16,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-            children: _messages.reversed.take(5).toList().reversed.map((m) =>
-              Padding(padding: const EdgeInsets.only(bottom: 6),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(10)),
-                  child: RichText(text: TextSpan(children: [
-                    TextSpan(text: '@${m.user}: ', style: const TextStyle(color: ZovaColors.accent, fontSize: 12, fontWeight: FontWeight.w600)),
-                    TextSpan(text: m.text, style: const TextStyle(color: Colors.white, fontSize: 13)),
-                  ])),
-                ))).toList())),
+            children: [
+              if (_pinnedSuperChat != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFFFFD700).withOpacity(0.28),
+                        const Color(0xFFFF8C00).withOpacity(0.22),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFFD700).withOpacity(0.75), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFFD700).withOpacity(0.25),
+                        blurRadius: 12,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.auto_awesome, color: Color(0xFFFFD700), size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: RichText(
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '@${_pinnedSuperChat!['username'] ?? 'Fan'}: ',
+                                style: const TextStyle(color: Color(0xFFFFD700), fontWeight: FontWeight.w800, fontSize: 12),
+                              ),
+                              TextSpan(
+                                text: '${_pinnedSuperChat!['message'] ?? ''}',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD700),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '💛 ${_pinnedSuperChat!['coin_amount'] ?? 0}',
+                          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ..._messages.reversed.take(5).toList().reversed.map((m) =>
+                Padding(padding: const EdgeInsets.only(bottom: 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(10)),
+                    child: RichText(text: TextSpan(children: [
+                      TextSpan(text: '@${m.user}: ', style: const TextStyle(color: ZovaColors.accent, fontSize: 12, fontWeight: FontWeight.w600)),
+                      TextSpan(text: m.text, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                    ])),
+                  ))),
+            ])),
 
         // Gift animation overlay
         if (_giftAnim != null)
@@ -746,6 +821,21 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                 onSubmitted: (_) => _sendMsg())),
+              const SizedBox(width: 6),
+              // Super-Chat Button
+              GestureDetector(
+                onTap: () => _showSuperChatSheet(),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFD700).withOpacity(0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFFFD700), width: 1.2),
+                  ),
+                  child: const Center(child: Text('💛', style: TextStyle(fontSize: 18))),
+                ),
+              ),
               const SizedBox(width: 6),
               // Gift Button
               GestureDetector(
@@ -770,6 +860,142 @@ class _LiveViewScreenState extends ConsumerState<_LiveViewScreen> {
   Map<String, dynamic>? _giftAnim;
 
   void _sendMsg() { if (_chatCtrl.text.trim().isEmpty) return; setState(() => _messages.add(_Msg('moi', _chatCtrl.text.trim()))); _chatCtrl.clear(); }
+
+  void _showSuperChatSheet() {
+    HapticFeedback.mediumImpact();
+    final msgCtrl = TextEditingController();
+    int selectedCoins = 50;
+    bool sending = false;
+    String? err;
+    final liveId = widget.live['id'] as String? ?? '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: Color(0xFF1A0D2E),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '💛 Super-Chat Épinglé',
+                  style: TextStyle(color: Color(0xFFFFD700), fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Mettez votre message en avant en haut du Live (70% pour le créateur)',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  children: [10, 50, 100, 500].map((amt) {
+                    final active = selectedCoins == amt;
+                    return ChoiceChip(
+                      label: Text('💛 $amt', style: TextStyle(
+                        color: active ? Colors.black : Colors.white,
+                        fontWeight: FontWeight.w800,
+                      )),
+                      selected: active,
+                      selectedColor: const Color(0xFFFFD700),
+                      backgroundColor: Colors.white10,
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        setModalState(() => selectedCoins = amt);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: msgCtrl,
+                  maxLength: 150,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: 'Votre message Super-Chat...',
+                    hintStyle: const TextStyle(color: Colors.white38),
+                    filled: true,
+                    fillColor: Colors.white.withOpacity(0.06),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFFFD700)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: const Color(0xFFFFD700).withOpacity(0.4)),
+                    ),
+                  ),
+                ),
+                if (err != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(err!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: sending
+                        ? null
+                        : () async {
+                            final text = msgCtrl.text.trim();
+                            if (text.isEmpty) {
+                              setModalState(() => err = 'Écrivez un message.');
+                              return;
+                            }
+                            setModalState(() {
+                              sending = true;
+                              err = null;
+                            });
+                            try {
+                              await ref.read(zovaApiProvider).post(
+                                '/live/$liveId/super-chat',
+                                data: {'message': text, 'coinAmount': selectedCoins},
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _pollLiveExtras();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    backgroundColor: Color(0xFFFFD700),
+                                    content: Text('✅ Super-Chat envoyé !', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              setModalState(() {
+                                sending = false;
+                                err = e.toString().replaceAll('Exception:', '').trim();
+                              });
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFD700),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: sending
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
+                        : Text('Envoyer Super-Chat ($selectedCoins Coins) ⚡', style: const TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _showGiftSheet() {
     showModalBottomSheet(

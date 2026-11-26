@@ -497,6 +497,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     // Hubs de monétisation, gamification et sécurité ZOVA
     final services = [
       {'icon': Icons.account_balance_wallet_rounded, 'label': 'Portefeuille', 'route': '/wallet', 'color': ZovaColors.accent},
+      {'icon': Icons.verified_rounded, 'label': 'Vendeur Or', 'route': '/seller-pro', 'color': const Color(0xFFFFD700)},
+      {'icon': Icons.auto_awesome_rounded, 'label': 'Copilote IA', 'route': '/assistant', 'color': const Color(0xFF00FFD1)},
       {'icon': Icons.stars_rounded, 'label': 'Roue Cadeaux', 'route': '/rewards/wheel', 'color': ZovaColors.gold},
       {'icon': Icons.qr_code_scanner_rounded, 'label': 'Séquestre QR', 'route': '/escrow/qr', 'color': ZovaColors.success},
       {'icon': Icons.card_giftcard_rounded, 'label': 'Ambassadeur', 'route': '/ambassador', 'color': ZovaColors.primary},

@@ -167,6 +167,25 @@ export async function closeAuctionWithOrder(auction, product) {
       JSON.stringify({ title: product?.title || auction.title, images: product?.images || [], source: 'auction' }),
     ]);
 
+    // Enregistrer la commission d'adjudication (8% standard, 5% Vendeur Certifié Or)
+    const sellerSubRes = await trx.query(
+      `SELECT 1 FROM seller_subscriptions WHERE seller_id = $1 AND status = 'active' AND next_billing_at > NOW()`,
+      [auction.seller_id]
+    ).catch(() => ({ rows: [] }));
+    const commissionRate = sellerSubRes.rows.length > 0 ? 0.05 : 0.08;
+    const commissionAmount = +(Number(auction.current_price) * commissionRate).toFixed(2);
+    if (commissionAmount > 0) {
+      await trx.query(
+        `INSERT INTO platform_revenues (source_type, source_id, amount_fcfa, description)
+         VALUES ('auction_commission', $1, $2, $3)`,
+        [
+          order.rows[0].id,
+          commissionAmount,
+          `Commission enchère (${Math.round(commissionRate * 100)}%) sur ${auction.title}`,
+        ]
+      ).catch(() => {});
+    }
+
     await trx.query(`
       INSERT INTO notifications (recipient_id, actor_id, type, entity_id, entity_type, title, body)
       VALUES ($1, $1, 'order_update', $2, 'order', 'Enchère remportée 🎉', $3)

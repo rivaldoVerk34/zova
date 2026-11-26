@@ -2,7 +2,7 @@ import { db } from '../config/database.js';
 import { AppError, ValidationError } from '../core/errors/AppError.js';
 
 const MAX_DAILY_REWARD_COINS = 50; // Plafond journalier : 10 vidéos x 5 coins max
-const MIN_COOLDOWN_SECONDS   = 15; // Anti-bot : délai minimum entre deux vidéos complétées
+const MIN_COOLDOWN_SECONDS = 15; // Anti-bot : délai minimum entre deux vidéos complétées
 
 /**
  * Attribue 5 ZOVA Coins à l'utilisateur lorsqu'il visionne une vidéo à plus de 80%.

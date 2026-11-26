@@ -435,8 +435,67 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
         // Input enchère
         if (!isEnded) Container(
           padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 16),
-          decoration: const BoxDecoration(color: Color(0xFF0E0E18), border: Border(top: BorderSide(color: Color(0xFF1e1e2e)))),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          decoration: const BoxDecoration(
+            color: Color(0xFF0E0E18),
+            border: Border(top: BorderSide(color: Color(0xFF1e1e2e))),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Trust & Escrow Guarantee strip
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5A0).withOpacity(0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF00E5A0).withOpacity(0.3)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.verified_user_rounded, color: Color(0xFF00E5A0), size: 14),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Séquestre QR 100% garanti • Commission adjudication 8% incluse',
+                      style: TextStyle(color: Color(0xFF00E5A0), fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 1-Tap Quick Bid Buttons
+            Row(
+              children: [500, 1000, 2500, 5000].map((step) {
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        final newBid = minNext + step;
+                        _bidCtrl.text = newBid.toStringAsFixed(0);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B1B2C),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _accentColor.withOpacity(0.4)),
+                        ),
+                        child: Center(
+                          child: Text(
+                            '+$step',
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+
             if (_error != null) ...[
               Container(padding: const EdgeInsets.all(10), margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(color: ZovaColors.error.withOpacity(0.1), borderRadius: BorderRadius.circular(10), border: Border.all(color: ZovaColors.error.withOpacity(0.3))),

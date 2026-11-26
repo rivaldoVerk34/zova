@@ -92,4 +92,33 @@ router.get('/:id/battle', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ── SUPER-CHAT LIVE (30% plateforme / 70% créateur) ─────────────────────────
+import { sendSuperChat, getRecentSuperChats } from './superChat.service.js';
+
+router.post(
+  '/:id/super-chat',
+  authenticate,
+  [
+    body('message').trim().notEmpty().isLength({ max: 150 }).withMessage('Message requis (max 150 chars)'),
+    body('coinAmount').isInt({ min: 10 }).withMessage('Minimum 10 ZOVA Coins'),
+  ],
+  validate,
+  async (req, res, next) => {
+    try {
+      const result = await sendSuperChat(req.user.id, req.params.id, {
+        message: req.body.message,
+        coinAmount: Number(req.body.coinAmount),
+      });
+      res.status(201).json({ success: true, ...result });
+    } catch (err) { next(err); }
+  }
+);
+
+router.get('/:id/super-chat', async (req, res, next) => {
+  try {
+    const items = await getRecentSuperChats(req.params.id);
+    res.json({ success: true, data: items });
+  } catch (err) { next(err); }
+});
+
 export default router;

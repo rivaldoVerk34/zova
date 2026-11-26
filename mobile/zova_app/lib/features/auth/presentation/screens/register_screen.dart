@@ -138,13 +138,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
                         const SizedBox(height: 24),
 
                         ShaderMask(
-                          shaderCallback: (b) => ZovaColors.gradientPrimary.createShader(b),
-                          child: const Text('ZOVA', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'Syne', letterSpacing: -1.5)),
+                          shaderCallback: (b) => const LinearGradient(
+                            colors: [Color(0xFF00F0C8), Color(0xFF7B4DFF), Color(0xFFFF4D8D)],
+                          ).createShader(b),
+                          child: const Text('ZOVA', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'Syne', letterSpacing: -1.2)),
                         ),
                         const SizedBox(height: 8),
-                        const Text('Créer un compte', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                        const Text('Créer un Compte Élite', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
-                        Text('Rejoins +2M de membres ZOVA.', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 14)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00F0C8).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFF00F0C8).withOpacity(0.3)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.shield_outlined, color: Color(0xFF00F0C8), size: 14),
+                              SizedBox(width: 6),
+                              Text('Protection Séquestre 100% Active • Rejoint +2M de membres', style: TextStyle(color: Color(0xFF00F0C8), fontSize: 11, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 30),
 
                         // Champs

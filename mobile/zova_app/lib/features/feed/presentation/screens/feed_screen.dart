@@ -193,6 +193,27 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               child: const Text('ZOVA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, fontFamily: 'Syne', letterSpacing: -1)),
             ),
             const Spacer(),
+            // Copilote IA 24/7 direct button
+            GestureDetector(
+              onTap: () => context.push('/assistant'),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF14192B),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF00F0C8).withOpacity(0.5)),
+                  boxShadow: [
+                    BoxShadow(color: const Color(0xFF00F0C8).withOpacity(0.2), blurRadius: 8),
+                  ],
+                ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.auto_awesome_rounded, color: Color(0xFF00F0C8), size: 13),
+                  SizedBox(width: 4),
+                  Text('IA COPILOT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 8),
             // Flash Sales — dérivé de la marque (gold/primary), pas une couleur hors palette
             GestureDetector(
               onTap: () => context.push('/flash-sales'),
@@ -637,14 +658,29 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
                       style: GoogleFonts.dmSans(color: ZovaColors.accent, fontSize: 13, fontWeight: FontWeight.w800),
                     ),
                   ]),
-                  const SizedBox(width: 11),
+                  const SizedBox(width: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       gradient: ZovaColors.gradientAccent,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text('Acheter', style: GoogleFonts.dmSans(color: Colors.black, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () {
+                      context.push('/tontines');
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF4D8D).withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFF4D8D), width: 1),
+                      ),
+                      child: const Text('Deal Groupé 👥', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                    ),
                   ),
                 ]),
               ),
