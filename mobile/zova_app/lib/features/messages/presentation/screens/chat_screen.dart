@@ -1,3 +1,5 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -15,15 +17,68 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _msgCtrl   = TextEditingController();
   final _scroll    = ScrollController();
+  final _audioPlayer = AudioPlayer();
+  String? _playingVoiceUrl;
   List<dynamic> _messages = [];
   bool _loading  = true;
   bool _sending  = false;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _audioPlayer.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _playingVoiceUrl = null);
+    });
+    _load();
+  }
 
   @override
-  void dispose() { _msgCtrl.dispose(); _scroll.dispose(); super.dispose(); }
+  void dispose() {
+    _audioPlayer.dispose();
+    _msgCtrl.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleVoicePlay(String url) async {
+    if (_playingVoiceUrl == url) {
+      await _audioPlayer.stop();
+      if (mounted) setState(() => _playingVoiceUrl = null);
+    } else {
+      await _audioPlayer.play(UrlSource(url));
+      if (mounted) setState(() => _playingVoiceUrl = url);
+    }
+  }
+
+  Future<void> _pickAndSendVoice() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.audio, withData: true);
+    if (picked == null || picked.files.isEmpty) return;
+    final file = picked.files.first;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      final msg = await ref.read(zovaApiProvider).sendVoiceMessage(
+        recipientId: widget.otherUserId,
+        audioBytes: bytes,
+        fileName: file.name,
+      );
+      if (mounted) {
+        setState(() {
+          _messages.add(msg);
+          _sending = false;
+        });
+        _scrollBottom();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur note vocale: $e')),
+        );
+      }
+    }
+  }
 
   Future<void> _load() async {
     try {
@@ -132,6 +187,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   final time    = _formatTime(msg['created_at'] as String? ?? '');
                   final pending = msg['_pending']  as bool?   ?? false;
                   final isRead  = msg['is_read']   as bool?   ?? false;
+                  final voiceUrl = (msg['voiceNoteUrl'] ?? msg['voice_note_url']) as String?;
+                  final isPlaying = voiceUrl != null && _playingVoiceUrl == voiceUrl;
 
                   // Séparateur de date
                   Widget? dateSep;
@@ -170,9 +227,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           border: isMe ? null : Border.all(color: const Color(0xFF1e1e2e)),
                         ),
                         child: Column(crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-                          Text(content, style: GoogleFonts.dmSans(
-                            color: isMe ? Colors.white : Colors.white,
-                            fontSize: 14, height: 1.4)),
+                          if (voiceUrl != null && voiceUrl.isNotEmpty)
+                            GestureDetector(
+                              onTap: () => _toggleVoicePlay(voiceUrl),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded,
+                                    color: Colors.white,
+                                    size: 28,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    isPlaying ? 'Lecture audio…' : '🎤 Note vocale',
+                                    style: GoogleFonts.dmSans(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            Text(content, style: GoogleFonts.dmSans(
+                              color: isMe ? Colors.white : Colors.white,
+                              fontSize: 14, height: 1.4)),
                           const SizedBox(height: 4),
                           Row(mainAxisSize: MainAxisSize.min, children: [
                             Text(time, style: GoogleFonts.dmSans(
@@ -201,10 +278,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           decoration: const BoxDecoration(color: const Color(0xFF0E0E18), border: Border(top: BorderSide(color: const Color(0xFF1e1e2e)))),
           child: Row(children: [
             GestureDetector(
-              onTap: () {},
+              onTap: _sending ? null : _pickAndSendVoice,
               child: Container(width: 38, height: 38,
                 decoration: BoxDecoration(color: const Color(0xFF131320), borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.add_rounded, color: ZovaColors.text2Dark, size: 22)),
+                child: Icon(Icons.mic_rounded, color: ZovaColors.accent, size: 22)),
             ),
             const SizedBox(width: 8),
             Expanded(child: TextField(

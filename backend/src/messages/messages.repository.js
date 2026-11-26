@@ -28,6 +28,7 @@ export async function findConversationForParticipant(conversationId, userId) {
 export async function findMessages(conversationId, limit, offset) {
   const { rows } = await db.query(`
     SELECT m.id, m.content, m.is_read, m.created_at, m.sender_id,
+           m.voice_note_url, m.voice_duration_ms, m.voice_waveform,
            u.username as sender_username, u.is_verified as sender_verified
     FROM messages m
     JOIN users u ON u.id = m.sender_id
@@ -79,8 +80,17 @@ export async function insertMessage(conversationId, senderId, content) {
   const { rows } = await db.query(`
     INSERT INTO messages (conversation_id, sender_id, content)
     VALUES ($1, $2, $3)
-    RETURNING id, content, sender_id, is_read, created_at
+    RETURNING id, content, sender_id, is_read, created_at, voice_note_url, voice_duration_ms, voice_waveform
   `, [conversationId, senderId, content]);
+  return rows[0];
+}
+
+export async function insertVoiceMessage(conversationId, senderId, { voiceNoteUrl, durationMs, waveform }) {
+  const { rows } = await db.query(`
+    INSERT INTO messages (conversation_id, sender_id, content, voice_note_url, voice_duration_ms, voice_waveform)
+    VALUES ($1, $2, '🎤 Message vocal', $3, $4, $5)
+    RETURNING id, content, sender_id, is_read, created_at, voice_note_url, voice_duration_ms, voice_waveform
+  `, [conversationId, senderId, voiceNoteUrl, durationMs || 0, JSON.stringify(waveform || [])]);
   return rows[0];
 }
 

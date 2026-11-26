@@ -1,7 +1,8 @@
 import { Router }                 from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate }           from '../middleware/authenticate.js';
-import { rateLimiter }             from '../middleware/rateLimiter.js';
+import { rateLimiter }            from '../middleware/rateLimiter.js';
+import { requireIdempotency }     from '../middleware/idempotency.js';
 import * as methodsController     from './paymentMethods.controller.js';
 import * as orderPaymentController from './orderPayment.controller.js';
 
@@ -15,7 +16,7 @@ const validate = (req, res, next) => {
 import * as oneSwipeController  from './oneSwipePayment.controller.js';
 
 // ── MÉTHODES DE PAIEMENT ──────────────────────────────────────
-router.post('/one-swipe', authenticate, rateLimiter.payment, oneSwipeController.handleOneSwipeCheckout);
+router.post('/one-swipe', authenticate, rateLimiter.payment, requireIdempotency, oneSwipeController.handleOneSwipeCheckout);
 router.get('/methods', authenticate, methodsController.listMethods);
 
 router.post('/methods/card', authenticate,
@@ -37,7 +38,7 @@ router.delete('/methods/:id', authenticate, methodsController.removeMethod);
 
 // ── PAIEMENT D'UNE COMMANDE (FedaPay / CinetPay) ───────────────
 router.get('/wallet', authenticate, methodsController.getWallet);
-router.post('/initiate', authenticate, rateLimiter.payment, orderPaymentController.initiate);
+router.post('/initiate', authenticate, rateLimiter.payment, requireIdempotency, orderPaymentController.initiate);
 router.get('/:orderId', authenticate, orderPaymentController.getStatus);
 router.post('/webhook/fedapay', orderPaymentController.fedapayWebhook);
 router.post('/webhook/cinetpay', orderPaymentController.cinetpayWebhook);
@@ -47,7 +48,7 @@ router.get('/crypto/currencies', authenticate, orderPaymentController.listCrypto
 // ── PORTEFEUILLE CRÉATEUR ─────────────────────────────────────
 router.get('/wallet/transactions', authenticate, methodsController.listTransactions);
 
-router.post('/wallet/withdraw', authenticate, rateLimiter.payment,
+router.post('/wallet/withdraw', authenticate, rateLimiter.payment, requireIdempotency,
   [
     body('amount').isFloat({ min: 5 }).withMessage('Montant minimum 5$'),
     body('paymentMethodId').isUUID().withMessage('Méthode de paiement requise'),
@@ -59,6 +60,6 @@ router.post('/wallet/withdraw', authenticate, rateLimiter.payment,
 // ── PIÈCES VIRTUELLES ─────────────────────────────────────────
 router.get('/coins/packages', methodsController.listCoinPackages);
 router.get('/coins/balance', authenticate, methodsController.getCoinBalance);
-router.post('/coins/buy', authenticate, rateLimiter.payment, methodsController.buyCoins);
+router.post('/coins/buy', authenticate, rateLimiter.payment, requireIdempotency, methodsController.buyCoins);
 
 export default router;

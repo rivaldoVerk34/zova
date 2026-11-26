@@ -45,6 +45,34 @@ export async function sendMessage(sender, recipientId, content) {
   };
 }
 
+export async function sendVoiceMessage(sender, recipientId, { voiceNoteUrl, durationMs, waveform }) {
+  if (!recipientId || !voiceNoteUrl) {
+    throw new ValidationError('Destinataire et fichier audio requis');
+  }
+
+  const recipient = await messagesRepo.findActiveUser(recipientId);
+  if (!recipient) throw new NotFoundError('Utilisateur introuvable');
+
+  const p1 = sender.id < recipientId ? sender.id : recipientId;
+  const p2 = sender.id < recipientId ? recipientId : sender.id;
+
+  let conv = await messagesRepo.findConversationBetween(p1, p2);
+  if (!conv) conv = await messagesRepo.createConversation(p1, p2);
+
+  const message = await messagesRepo.insertVoiceMessage(conv.id, sender.id, {
+    voiceNoteUrl,
+    durationMs,
+    waveform,
+  });
+  await messagesRepo.touchConversationOnSend(conv.id, '🎤 Message vocal', sender.id);
+
+  return {
+    message: toMessageDTO({ ...message, sender_username: sender.username, sender_verified: undefined }),
+    conversationId: conv.id,
+    recipientId,
+  };
+}
+
 export async function deleteMessage(id, senderId) {
   await messagesRepo.deleteMessage(id, senderId);
 }

@@ -573,6 +573,22 @@ class ZovaApi {
     return data['data']?['message'] ?? data['message'] ?? {};
   }
 
+  Future<Map<String, dynamic>> sendVoiceMessage({
+    required String recipientId,
+    required List<int> audioBytes,
+    required String fileName,
+    int durationMs = 0,
+  }) async {
+    final formData = FormData.fromMap({
+      'recipientId': recipientId,
+      'durationMs': durationMs,
+      'audio': MultipartFile.fromBytes(audioBytes, filename: fileName),
+    });
+    final res = await _dio.post('/messages/voice', data: formData);
+    final data = res.data;
+    return data['data']?['message'] ?? data['message'] ?? {};
+  }
+
   Future<Map<String, dynamic>> addMobileMoney(String number, String provider, String country) async {
     final res = await _dio.post('/payments/methods/mobile-money', data: {'mobileNumber': number, 'mobileProvider': provider, 'countryCode': country});
     final data = res.data;

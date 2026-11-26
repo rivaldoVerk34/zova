@@ -22,5 +22,8 @@ export function toMessageDTO(m) {
     senderId: m.sender_id,
     senderUsername: m.sender_username,
     senderVerified: m.sender_verified,
+    voiceNoteUrl: m.voice_note_url || null,
+    voiceDurationMs: m.voice_duration_ms || null,
+    voiceWaveform: m.voice_waveform || null,
   };
 }
