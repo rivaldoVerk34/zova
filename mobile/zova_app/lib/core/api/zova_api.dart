@@ -226,9 +226,22 @@ class ZovaApi {
     try {
       final res = await _dio.get('/assistant/conversation-id');
       final data = res.data;
-      return data['data'] ?? {};
-    } catch (_) {
-      return {'conversationId': 'conv_local_demo'};
+      final payload = data['data'];
+      if (payload is Map<String, dynamic> && (payload['conversationId'] ?? payload['id']) != null) {
+        return payload;
+      }
+      throw ZovaApiException(
+        message: 'Conversation IA introuvable',
+        code: 'ASSISTANT_UNAVAILABLE',
+        status: 500,
+      );
+    } on DioException catch (e) {
+      final d = e.response?.data;
+      throw ZovaApiException(
+        message: d?['error']?['message'] ?? 'Impossible de joindre le Copilote IA',
+        code: d?['error']?['code'] ?? 'NETWORK_ERROR',
+        status: e.response?.statusCode ?? 0,
+      );
     }
   }
 

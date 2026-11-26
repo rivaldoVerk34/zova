@@ -61,6 +61,56 @@ export async function sendOTP({ identifier, code, channel, purpose }) {
       throw { status: 500, message: 'Erreur envoi email. Réessaie.', code: 'EMAIL_SEND_ERROR' };
     }
   } else if (channel === 'sms') {
-    console.log(`📱 [SMS TODO] Code : ${code} → ${identifier}`);
+    await sendSmsOTP({ identifier, code, label });
   }
+}
+
+async function sendSmsOTP({ identifier, code, label }) {
+  const provider = (process.env.SMS_PROVIDER || '').toLowerCase();
+  const message = `ZOVA — ${label} : votre code de verification est ${code}. Valable 5 min.`;
+
+  if (provider === 'twilio') {
+    const sid = process.env.TWILIO_ACCOUNT_SID;
+    const token = process.env.TWILIO_AUTH_TOKEN;
+    const from = process.env.TWILIO_FROM_NUMBER;
+    if (!sid || !token || !from) {
+      throw { status: 500, message: 'Configuration Twilio manquante', code: 'SMS_CONFIG_ERROR' };
+    }
+    const auth = Buffer.from(`${sid}:${token}`).toString('base64');
+    const body = new URLSearchParams({ To: identifier, From: from, Body: message });
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw { status: 502, message: `Échec envoi SMS Twilio: ${errText}`, code: 'SMS_SEND_ERROR' };
+    }
+    return;
+  }
+
+  if (provider === 'africastalking') {
+    const apiKey = process.env.AT_API_KEY;
+    const username = process.env.AT_USERNAME;
+    if (!apiKey || !username) {
+      throw { status: 500, message: 'Configuration Africa\'s Talking manquante', code: 'SMS_CONFIG_ERROR' };
+    }
+    const body = new URLSearchParams({ username, to: identifier, message });
+    const res = await fetch('https://api.africastalking.com/version1/messaging', {
+      method: 'POST',
+      headers: { apiKey, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw { status: 502, message: `Échec envoi SMS Africa's Talking: ${errText}`, code: 'SMS_SEND_ERROR' };
+    }
+    return;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw { status: 500, message: 'Aucun fournisseur SMS configuré (SMS_PROVIDER)', code: 'SMS_NOT_CONFIGURED' };
+  }
+  console.warn(`⚠️ [DEV] SMS_PROVIDER non configuré — OTP SMS non envoyé pour ${identifier}`);
 }

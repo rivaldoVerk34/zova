@@ -94,10 +94,12 @@ router.get('/:id/battle', async (req, res, next) => {
 
 // ── SUPER-CHAT LIVE (30% plateforme / 70% créateur) ─────────────────────────
 import { sendSuperChat, getRecentSuperChats } from './superChat.service.js';
+import { requireIdempotency } from '../middleware/idempotency.js';
 
 router.post(
   '/:id/super-chat',
   authenticate,
+  requireIdempotency,
   [
     body('message').trim().notEmpty().isLength({ max: 150 }).withMessage('Message requis (max 150 chars)'),
     body('coinAmount').isInt({ min: 10 }).withMessage('Minimum 10 ZOVA Coins'),

@@ -22,8 +22,21 @@ const appPool = new Pool({
   connectionTimeoutMillis: 5000,
 });
 
+// Pool de lecture dédiée (réplica PostgreSQL si READ_DATABASE_URL est défini)
+const readPool = process.env.READ_DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.READ_DATABASE_URL,
+      max: 40,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
+    })
+  : pool;
+
 pool.on('error', (err) => console.error('DB error (owner pool):', err.message));
 appPool.on('error', (err) => console.error('DB error (app pool):', err.message));
+if (readPool !== pool) {
+  readPool.on('error', (err) => console.error('DB error (read pool):', err.message));
+}
 
 // Garde le client RLS actif pendant toute la durée d'une requête HTTP,
 // sans avoir à changer la signature de db.query() dans les repositories existants.
@@ -36,6 +49,11 @@ export const db = {
     const ctx = requestContext.getStore();
     if (ctx?.client) return ctx.client.query(text, params);
     return pool.query(text, params);
+  },
+  readQuery: (text, params) => {
+    const ctx = requestContext.getStore();
+    if (ctx?.client) return ctx.client.query(text, params);
+    return readPool.query(text, params);
   },
   transaction: async (fn) => {
     const ctx = requestContext.getStore();
