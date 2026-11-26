@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'dart:convert';
+import 'dart:math';
 import 'package:http_parser/http_parser.dart';
 import 'package:zova_app/core/services/secure_storage_service.dart';
 import 'package:image_picker/image_picker.dart';
@@ -67,6 +68,24 @@ class ZovaApi {
       onRequest: (options, handler) async {
         final token = await _storage.read(key: 'access_token');
         if (token != null) options.headers['Authorization'] = 'Bearer $token';
+
+        // Protection anti-double-débit : Idempotency-Key automatique sur tout POST financier
+        if (options.method.toUpperCase() == 'POST' &&
+            !options.headers.containsKey('Idempotency-Key')) {
+          final p = options.path;
+          if (p.contains('/payments/') ||
+              p.contains('/group-deals') ||
+              p.contains('/seller/subscribe-gold') ||
+              p.contains('/super-chat') ||
+              p.contains('/promote') ||
+              p.contains('/tontines') ||
+              p.contains('/auctions')) {
+            final rand = Random.secure();
+            final key =
+                '${DateTime.now().microsecondsSinceEpoch}-${rand.nextInt(1 << 31)}-${rand.nextInt(1 << 31)}';
+            options.headers['Idempotency-Key'] = key;
+          }
+        }
         handler.next(options);
       },
       onError: (error, handler) async {

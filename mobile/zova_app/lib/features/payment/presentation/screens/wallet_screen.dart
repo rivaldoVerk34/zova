@@ -21,6 +21,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   int _page = 1;
   bool _hasMore = true;
   String? _filterType;
+  bool _hideBalance = false;
 
   final _typeLabels = const {
     'purchase': 'Achat',
@@ -172,21 +173,37 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('Solde Vendeur / Créateur', style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13)),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: Colors.white.withOpacity(0.18), borderRadius: BorderRadius.circular(8)),
-              child: const Text('SÉCURISÉ', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => setState(() => _hideBalance = !_hideBalance),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(
+                      _hideBalance ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                      color: Colors.white.withOpacity(0.85),
+                      size: 18,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.18), borderRadius: BorderRadius.circular(8)),
+                  child: const Text('SÉCURISÉ', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                ),
+              ],
             ),
           ],
         ),
         const SizedBox(height: 6),
-        Text('${available.toStringAsFixed(2)} $currency',
+        Text(
+          _hideBalance ? '•••••• $currency' : '${available.toStringAsFixed(2)} $currency',
           style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _MiniStat(label: 'En séquestre', value: '${pending.toStringAsFixed(2)} $currency')),
+          Expanded(child: _MiniStat(label: 'En séquestre', value: _hideBalance ? '•••• $currency' : '${pending.toStringAsFixed(2)} $currency')),
           Container(width: 1, height: 32, color: Colors.white24),
-          Expanded(child: _MiniStat(label: 'Total encaissé', value: '${totalEarned.toStringAsFixed(2)} $currency')),
+          Expanded(child: _MiniStat(label: 'Total encaissé', value: _hideBalance ? '•••• $currency' : '${totalEarned.toStringAsFixed(2)} $currency')),
         ]),
         const SizedBox(height: 16),
         GestureDetector(

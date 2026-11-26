@@ -6,8 +6,9 @@ import compression      from 'compression';
 import morgan           from 'morgan';
 import { createServer } from 'http';
 import { Server as SocketIO } from 'socket.io';
+import jwt from 'jsonwebtoken';
 
-import { connectDB }    from './config/database.js';
+import { connectDB, db } from './config/database.js';
 import { connectRedis } from './config/redis.js';
 import { startScoringWorker } from './videos/videoScoring.worker.js';
 import { startSessionCleanupWorker } from './auth/sessionCleanup.worker.js';
@@ -130,27 +131,64 @@ app.use('/api/', rateLimiter.general);
 app.use('/api/v1/auth/', rateLimiter.auth);
 
 // ==========================================
-// WEBSOCKET
+// WEBSOCKET (Authentifié JWT + Contrôle d'accès rooms)
 // ==========================================
 
+io.use((socket, next) => {
+  try {
+    const rawToken =
+      socket.handshake.auth?.token ||
+      socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '') ||
+      socket.handshake.query?.token;
+
+    if (!rawToken || typeof rawToken !== 'string') {
+      return next(new Error('AUTH_REQUIRED'));
+    }
+
+    const decoded = jwt.verify(rawToken, process.env.JWT_PRIVATE_KEY, {
+      algorithms: ['HS256'],
+    });
+    socket.user = decoded;
+    return next();
+  } catch {
+    return next(new Error('INVALID_TOKEN'));
+  }
+});
+
 io.on('connection', (socket) => {
-  console.log('🔌 Socket connecté:', socket.id);
+  const authUserId = socket.user.id;
+  socket.join(`user:${authUserId}`);
 
-  socket.on('join', (userId) => {
-    socket.join(`user:${userId}`);
-    console.log(`👤 User ${userId} rejoint sa room`);
+  // Ignorer tout userId arbitraire envoyé par le client : seul l'utilisateur JWT est autorisé
+  socket.on('join', () => {
+    socket.join(`user:${authUserId}`);
   });
 
-  socket.on('join_conversation', (convId) => {
-    socket.join(`conv:${convId}`);
+  socket.on('join_conversation', async (convId) => {
+    if (!convId || typeof convId !== 'string') return;
+    try {
+      const check = await db.query(
+        `SELECT id FROM conversations WHERE id = $1 AND (participant1 = $2 OR participant2 = $2)`,
+        [convId, authUserId]
+      );
+      if (check.rows.length === 0) {
+        socket.emit('error_event', { code: 'FORBIDDEN_CONVERSATION', message: 'Accès conversation refusé' });
+        return;
+      }
+      socket.join(`conv:${convId}`);
+    } catch {
+      socket.emit('error_event', { code: 'CONVERSATION_CHECK_ERROR' });
+    }
   });
 
-  socket.on('typing', ({ conversationId, userId }) => {
-    socket.to(`conv:${conversationId}`).emit('typing', { userId });
+  socket.on('typing', ({ conversationId }) => {
+    if (!conversationId || !socket.rooms.has(`conv:${conversationId}`)) return;
+    socket.to(`conv:${conversationId}`).emit('typing', { userId: authUserId });
   });
 
-  socket.on('stop_typing', ({ conversationId, userId }) => {
-    socket.to(`conv:${conversationId}`).emit('stop_typing', { userId });
+  socket.on('stop_typing', ({ conversationId }) => {
+    if (!conversationId || !socket.rooms.has(`conv:${conversationId}`)) return;
+    socket.to(`conv:${conversationId}`).emit('stop_typing', { userId: authUserId });
   });
 
   socket.on('disconnect', () => {
