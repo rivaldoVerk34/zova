@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import { db } from '../config/database.js';
 import { AppError, ValidationError } from '../core/errors/AppError.js';
 
-const QR_HMAC_SECRET = process.env.JWT_SECRET;
-if (!QR_HMAC_SECRET) throw new Error('[escrowQr] Variable d\'env JWT_SECRET manquante — configure .env');
+const QR_HMAC_SECRET = process.env.QR_HMAC_SECRET || process.env.JWT_SECRET || process.env.JWT_PRIVATE_KEY;
+if (!QR_HMAC_SECRET) throw new Error('[escrowQr] Variable d\'env QR_HMAC_SECRET ou JWT_PRIVATE_KEY manquante — configure .env');
 const PLATFORM_FEE_RATE = 0.05; // 5% de commission plateforme sur les ventes sécurisées
 
 /**
