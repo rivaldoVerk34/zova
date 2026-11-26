@@ -68,6 +68,7 @@ class ZovaApi {
         // ou s'il doit s'appuyer uniquement sur le cookie httpOnly (web, protection anti-XSS)
         'X-Client-Platform': kIsWeb ? 'web' : 'mobile',
       },
+      extra: kIsWeb ? {'withCredentials': true} : const {},
     ));
 
     _dio.interceptors.add(InterceptorsWrapper(
@@ -98,13 +99,25 @@ class ZovaApi {
         if (error.response?.statusCode == 401 && !error.requestOptions.path.contains('/auth/refresh')) {
           try {
             final refresh = await _storage.read(key: 'refresh_token');
-            if (refresh != null) {
-              // On utilise un Dio temporaire pour éviter de re-déclencher cet intercepteur
-              final tempDio = Dio(BaseOptions(baseUrl: _baseUrl, headers: {'X-Client-Platform': kIsWeb ? 'web' : 'mobile'}));
-              final res = await tempDio.post('/auth/refresh', data: {'refreshToken': refresh});
+            final hasRefresh = refresh != null && refresh.isNotEmpty;
+            if (hasRefresh || kIsWeb) {
+              // Sur web, le refresh token est stocké dans le cookie httpOnly zova_refresh (withCredentials: true)
+              final tempDio = Dio(BaseOptions(
+                baseUrl: _baseUrl,
+                headers: {'X-Client-Platform': kIsWeb ? 'web' : 'mobile'},
+                extra: kIsWeb ? {'withCredentials': true} : const {},
+              ));
+              final res = await tempDio.post(
+                '/auth/refresh',
+                data: hasRefresh ? {'refreshToken': refresh} : const {},
+              );
               if (res.data['success'] == true) {
                 final newToken = res.data['data']['accessToken'] as String;
                 await _storage.write(key: 'access_token', value: newToken);
+                final newRefresh = res.data['data']['refreshToken'] as String?;
+                if (newRefresh != null && newRefresh.isNotEmpty) {
+                  await _storage.write(key: 'refresh_token', value: newRefresh);
+                }
                 error.requestOptions.headers['Authorization'] = 'Bearer $newToken';
                 final retryRes = await _dio.fetch(error.requestOptions);
                 return handler.resolve(retryRes);

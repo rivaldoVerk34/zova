@@ -1119,6 +1119,7 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
   void initState() { super.initState(); _checkFollow(); }
 
   Future<void> _checkFollow() async {
+    if (widget.creatorId.trim().isEmpty) return;
     try {
       final res = await ref.read(zovaApiProvider).isFollowing(widget.creatorId);
       if (mounted) setState(() => _following = res);

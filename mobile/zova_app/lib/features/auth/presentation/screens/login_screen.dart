@@ -116,40 +116,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     final isWide = size.width >= 800;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF080C14),
+      backgroundColor: const Color(0xFF070912),
       body: Stack(children: [
-        // Image de fond immersive + voile sombre dégradé
-        Positioned.fill(
-          child: Image.asset(
-            'assets/images/zova_hero_banner.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-          ),
-        ),
+        // Fond architectural sombre international (dégradé aurora épuré, sans image encombrante)
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [
-                  const Color(0xFF080C14).withOpacity(0.72),
-                  const Color(0xFF080C14).withOpacity(0.86),
-                  const Color(0xFF080C14).withOpacity(0.96),
+                  const Color(0xFF070912),
+                  const Color(0xFF0C1222),
+                  const Color(0xFF070912),
                 ],
               ),
             ),
           ),
         ),
-        // Fond lumineux néon
-        Positioned(top: -120, right: -100,
-          child: Container(width: 400, height: 400,
+        // Halos lumineux subtils
+        Positioned(top: -140, right: -100,
+          child: Container(width: 420, height: 420,
             decoration: BoxDecoration(shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [ZovaColors.primary.withOpacity(0.18), Colors.transparent])),
+              gradient: RadialGradient(colors: [ZovaColors.primary.withOpacity(0.16), Colors.transparent])),
           ),
         ),
-        Positioned(bottom: -80, left: -60,
-          child: Container(width: 300, height: 300,
+        Positioned(bottom: -100, left: -80,
+          child: Container(width: 340, height: 340,
             decoration: BoxDecoration(shape: BoxShape.circle,
               gradient: RadialGradient(colors: [ZovaColors.secondary.withOpacity(0.12), Colors.transparent])),
           ),

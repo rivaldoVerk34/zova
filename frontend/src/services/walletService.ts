@@ -24,31 +24,18 @@ function mapApiTx(tx: ApiTransaction): WalletTransaction {
   };
 }
 
-/** Transactions de démonstration (affichées uniquement si l'API est injoignable) */
-const FALLBACK_TRANSACTIONS: WalletTransaction[] = [
-  {
-    id: 'tx_demo_01',
-    type: 'deposit' as any,
-    amount: 0,
-    description: '— Connecte-toi pour voir ton historique réel —',
-    status: 'pending',
-    timestamp: new Date().toISOString(),
-  },
-];
-
 class WalletService {
   private _transactions: WalletTransaction[] = [];
   private _loaded = false;
 
-  // ── Lecture locale (utile pour sync UI immédiate) ────────────────
+  // ── Lecture locale (cache de la dernière session API) ────────────
   public getTransactions(): WalletTransaction[] {
     if (!this._loaded) {
-      // Données persistées lors du dernier fetch réussi
       try {
         const stored = localStorage.getItem(WALLET_STORAGE_KEY);
-        this._transactions = stored ? JSON.parse(stored) : FALLBACK_TRANSACTIONS;
+        this._transactions = stored ? JSON.parse(stored) : [];
       } catch {
-        this._transactions = FALLBACK_TRANSACTIONS;
+        this._transactions = [];
       }
     }
     return this._transactions;

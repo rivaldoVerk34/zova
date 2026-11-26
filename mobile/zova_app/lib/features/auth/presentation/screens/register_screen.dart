@@ -96,39 +96,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080C14),
+      backgroundColor: const Color(0xFF070912),
       body: Stack(children: [
-        // Image de fond immersive + voile sombre dégradé
-        Positioned.fill(
-          child: Image.asset(
-            'assets/images/zova_hero_banner.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-          ),
-        ),
+        // Fond architectural sombre international (dégradé aurora épuré)
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [
-                  const Color(0xFF080C14).withOpacity(0.74),
-                  const Color(0xFF080C14).withOpacity(0.88),
-                  const Color(0xFF080C14).withOpacity(0.96),
+                  const Color(0xFF070912),
+                  const Color(0xFF0C1222),
+                  const Color(0xFF070912),
                 ],
               ),
             ),
           ),
         ),
-        Positioned(top: -80, left: -60,
-          child: Container(width: 320, height: 320,
+        Positioned(top: -100, left: -70,
+          child: Container(width: 340, height: 340,
             decoration: BoxDecoration(shape: BoxShape.circle,
               gradient: RadialGradient(colors: [ZovaColors.primary.withOpacity(0.15), Colors.transparent])),
           ),
         ),
-        Positioned(bottom: -60, right: -40,
-          child: Container(width: 260, height: 260,
+        Positioned(bottom: -80, right: -60,
+          child: Container(width: 280, height: 280,
             decoration: BoxDecoration(shape: BoxShape.circle,
               gradient: RadialGradient(colors: [ZovaColors.secondary.withOpacity(0.12), Colors.transparent])),
           ),

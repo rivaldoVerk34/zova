@@ -15,11 +15,18 @@ sleep 1
 
 # Optionnel : lancer les migrations SQL au démarrage
 if [[ "$1" == "--migrate" ]]; then
+  if [ -z "$DATABASE_URL" ] && [ -f ~/zova/backend/.env ]; then
+    DATABASE_URL=$(grep -m1 '^DATABASE_URL=' ~/zova/backend/.env | cut -d= -f2- | tr -d '"' | tr -d "'")
+  fi
+  if [ -z "$DATABASE_URL" ]; then
+    echo "❌ DATABASE_URL introuvable dans ~/zova/backend/.env"
+    exit 1
+  fi
   echo "🗃️  Application des migrations..."
   cd ~/zova/database
   for f in migrations/*.sql; do
     echo "   → $f"
-    psql "$DATABASE_URL" -f "$f" 2>/dev/null || true
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=0 -f "$f" >/dev/null || echo "   ⚠️  Avertissement sur $f"
   done
   cd ~/zova
 fi

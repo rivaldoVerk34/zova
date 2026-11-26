@@ -622,16 +622,19 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             });
           }
 
-          return Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Color(0xFF131320),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
+              decoration: const BoxDecoration(
+                color: Color(0xFF131320),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -697,10 +700,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 else
                   ...packages.map((pkg) {
                     final isSelected = selectedPackageId == pkg['id'];
-                    final coins = (pkg['coins_amount'] ?? 0);
-                    final bonus = (pkg['bonus_coins'] ?? 0);
-                    final priceXof = pkg['price_xof'] ?? (pkg['price_usd'] * 655);
-                    final priceUsd = pkg['price_usd'] ?? 1.0;
+                    final coins = int.tryParse(pkg['coins_amount']?.toString() ?? '0') ?? 0;
+                    final bonus = int.tryParse(pkg['bonus_coins']?.toString() ?? '0') ?? 0;
+                    final priceUsd = double.tryParse(pkg['price_usd']?.toString() ?? '1.0') ?? 1.0;
+                    final priceXof = num.tryParse(pkg['price_xof']?.toString() ?? '') ?? (priceUsd * 655).round();
                     final isPopular = pkg['is_popular'] == true;
 
                     return GestureDetector(
@@ -799,6 +802,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           );
         },

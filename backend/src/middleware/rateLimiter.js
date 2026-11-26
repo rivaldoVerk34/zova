@@ -65,6 +65,7 @@ const make = (prefix, max, windowMs, message) =>
     max,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { singleCount: false },
     store: createDistributedStore(prefix, windowMs),
     message: { success: false, error: message },
     skip: () => process.env.NODE_ENV === 'test',

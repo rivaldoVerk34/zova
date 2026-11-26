@@ -155,13 +155,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
       height: 300,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        image: const DecorationImage(
-          image: NetworkImage('https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1200&auto=format&fit=crop&q=80'),
-          fit: BoxFit.cover,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF0E172A),
+            Color(0xFF161332),
+            Color(0xFF0B0E18),
+          ],
         ),
+        border: Border.all(color: Colors.white.withOpacity(0.1)),
         boxShadow: [
           BoxShadow(
-            color: ZovaColors.primary.withOpacity(0.3),
+            color: ZovaColors.primary.withOpacity(0.25),
             blurRadius: 30,
             offset: const Offset(0, 12),
           ),
