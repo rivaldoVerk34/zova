@@ -435,7 +435,8 @@ class ZovaApi {
   Future<List<dynamic>> getPaymentMethods() async {
     final res = await _dio.get('/payments/methods');
     final data = res.data;
-    return (data['data'] is List) ? data['data'] as List : [];
+    if (data['data'] is List) return data['data'] as List;
+    return (data['data']?['methods'] ?? data['methods'] ?? []) as List<dynamic>;
   }
 
   Future<Map<String, dynamic>> addMobileMoneyMethod({
@@ -557,12 +558,6 @@ class ZovaApi {
     final res = await _dio.post('/messages', data: {'recipientId': recipientId, 'content': content});
     final data = res.data;
     return data['data']?['message'] ?? data['message'] ?? {};
-  }
-
-  Future<List<dynamic>> getPaymentMethods() async {
-    final res = await _dio.get('/payments/methods');
-    final data = res.data;
-    return data['data']?['methods'] ?? data['methods'] ?? [];
   }
 
   Future<Map<String, dynamic>> addMobileMoney(String number, String provider, String country) async {
