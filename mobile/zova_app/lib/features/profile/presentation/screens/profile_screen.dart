@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/api/zova_api.dart';
 
@@ -206,10 +207,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                   ),
                 ),
               ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.language_rounded, color: Colors.white),
+                tooltip: AppTranslations.text(context, 'language', 'Langue'),
+                color: const Color(0xFF131320),
+                onSelected: (code) => ref.read(localeProvider.notifier).state = Locale(code),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'fr', child: Text('🇫🇷 Français', style: TextStyle(color: Colors.white))),
+                  PopupMenuItem(value: 'en', child: Text('🇬🇧 English', style: TextStyle(color: Colors.white))),
+                  PopupMenuItem(value: 'es', child: Text('🇪🇸 Español', style: TextStyle(color: Colors.white))),
+                  PopupMenuItem(value: 'ar', child: Text('🇸🇦 العربية', style: TextStyle(color: Colors.white))),
+                  PopupMenuItem(value: 'fon', child: Text('🇧🇯 Fongbè', style: TextStyle(color: Colors.white))),
+                ],
+              ),
               IconButton(
                 icon: const Icon(Icons.settings_outlined, color: Colors.white),
                 onPressed: () => context.push('/settings'),
-                tooltip: 'Paramètres',
+                tooltip: AppTranslations.text(context, 'settings', 'Paramètres'),
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(

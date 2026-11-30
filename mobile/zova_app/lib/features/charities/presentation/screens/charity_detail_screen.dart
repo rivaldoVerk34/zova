@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/utils/currency_formatter.dart';
 
 class CharityDetailScreen extends ConsumerStatefulWidget {
   final String charityId;
@@ -88,11 +89,11 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('Collecté', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
-                    Text('${_fmt(raised)} FCFA', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                    Text(CurrencyFormatter.format(raised, currencyCode: (_charity?['currency_code'] ?? 'XOF').toString()), style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
                   ]),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     const Text('Objectif', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
-                    Text('${_fmt(goal)} FCFA', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                    Text(CurrencyFormatter.format(goal, currencyCode: (_charity?['currency_code'] ?? 'XOF').toString()), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                   ]),
                 ]),
                 const SizedBox(height: 12),
@@ -138,7 +139,7 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
                     ]),
                     if (up['amount_used'] != null && double.tryParse(up['amount_used'].toString())! > 0) ...[
                       const SizedBox(height: 4),
-                      Text('${_fmt(double.tryParse(up['amount_used'].toString()) ?? 0)} FCFA utilisés', style: const TextStyle(color: ZovaColors.success, fontSize: 11)),
+                      Text('${CurrencyFormatter.format(double.tryParse(up['amount_used'].toString()) ?? 0, currencyCode: (_charity?['currency_code'] ?? 'XOF').toString())} utilisés', style: const TextStyle(color: ZovaColors.success, fontSize: 11)),
                     ],
                   ]),
                 );
@@ -161,7 +162,7 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
                       child: Center(child: Text(isAnon ? '🎭' : username[1].toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 14)))),
                     const SizedBox(width: 10),
                     Expanded(child: Text(username, style: const TextStyle(color: Colors.white, fontSize: 13))),
-                    Text('${_fmt(amt)} FCFA', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text(CurrencyFormatter.format(amt, currencyCode: (_charity?['currency_code'] ?? 'XOF').toString()), style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 13, fontWeight: FontWeight.w700)),
                   ]));
               }),
             ],
@@ -294,7 +295,7 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
                 if (ctx.mounted) {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text('💝 Don de ${selected.toStringAsFixed(0)} FCFA effectué ! Merci !'),
+                    content: Text('💝 Don de ${CurrencyFormatter.format(selected, currencyCode: (_charity?['currency_code'] ?? 'XOF').toString())} effectué ! Merci !'),
                     backgroundColor: const Color(0xFFFF6B6B),
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -322,7 +323,7 @@ class _CharityDetailScreenState extends ConsumerState<CharityDetailScreen> {
               ),
               child: Center(child: donating
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : Text('Confirmer ${selected.toStringAsFixed(0)} FCFA via ${method.toUpperCase()}',
+                : Text('Confirmer ${CurrencyFormatter.format(selected, currencyCode: (_charity?['currency_code'] ?? 'XOF').toString())} via ${method.toUpperCase()}',
                     style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700))),
             ),
           ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/neon_progress.dart';
 
@@ -109,7 +110,7 @@ class _CharitiesScreenState extends ConsumerState<CharitiesScreen> {
                           duration: const Duration(milliseconds: 1200),
                           curve: Curves.easeOutCubic,
                           builder: (context, value, _) => Text(
-                            '${_fmtImpact(value)} FCFA',
+                            CurrencyFormatter.format(value, currencyCode: (impact['currency_code'] ?? 'XOF').toString()),
                             style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, fontFamily: 'Syne', letterSpacing: -0.5, shadows: [Shadow(color: Color(0xFFFF6B6B), blurRadius: 10)]),
                           ),
                         ),
@@ -297,8 +298,8 @@ class _CharityCardState extends State<_CharityCard> {
               ]),
               const SizedBox(height: 6),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('${_fmt(raised)} FCFA collectés', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-                Text('sur ${_fmt(goal)} FCFA', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+                Text('${CurrencyFormatter.format(raised, currencyCode: (charity['currency_code'] ?? 'XOF').toString())} collectés', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                Text('sur ${CurrencyFormatter.format(goal, currencyCode: (charity['currency_code'] ?? 'XOF').toString())}', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
               ]),
 
               const SizedBox(height: 14),

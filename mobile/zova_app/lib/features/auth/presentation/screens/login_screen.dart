@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/services/facebook_oauth_service.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../widgets/google_button_web.dart';
@@ -449,7 +450,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       ),
       child: Center(child: _loading
         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
-        : const Text('Se connecter', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+        : Text(AppTranslations.text(context, 'login', 'Se connecter'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
       ),
     ),
   );
@@ -458,7 +459,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     Text('Pas de compte ? ', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 14)),
     GestureDetector(
       onTap: () => context.push('/register'),
-      child: const Text('Créer un compte', style: TextStyle(color: ZovaColors.primary, fontSize: 14, fontWeight: FontWeight.w700)),
+      child: Text(AppTranslations.text(context, 'register', 'Créer un compte'), style: const TextStyle(color: ZovaColors.primary, fontSize: 14, fontWeight: FontWeight.w700)),
     ),
   ]);
 }

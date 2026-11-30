@@ -8,6 +8,8 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
 import '../../../../core/services/secure_storage_service.dart';
+import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/i18n/app_localizations.dart';
 
 const _auctionGradient = LinearGradient(colors: [Color(0xFF1a0010), Color(0xFF0a0020), Color(0xFF06060E)], begin: Alignment.topLeft, end: Alignment.bottomRight);
 const _accentColor = Color(0xFFFF6B00);
@@ -422,7 +424,7 @@ class _AuctionCardState extends State<_AuctionCard> with SingleTickerProviderSta
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Prix actuel', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 10)),
                 ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [_accentColor, _accentColor2]).createShader(b),
-                  child: Text('\$${price.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
+                  child: Text(CurrencyFormatter.format(price, currencyCode: (widget.auction['currency_code'] ?? 'USD').toString()), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
               ]),
               const Spacer(),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -563,7 +565,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     try {
       await ref.read(zovaApiProvider).placeBid(widget.auctionId, amount);
       _bidCtrl.clear();
-      setState(() { _success = '✅ Enchère placée ! \$${amount.toStringAsFixed(2)}'; _placing = false; });
+      final cur = (_auction?['currency_code'] ?? 'USD').toString();
+      setState(() { _success = '✅ Enchère placée ! ${CurrencyFormatter.format(amount, currencyCode: cur)}'; _placing = false; });
       await Future.delayed(const Duration(seconds: 2));
       if (mounted) setState(() => _success = null);
     } catch (e) {
@@ -586,6 +589,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     final minNext  = _currentPrice + minInc;
     final seller   = _auction?['seller_username'] as String? ?? '';
     final winner   = _auction?['winner_username'] as String?;
+    final cur      = (_auction?['currency_code'] ?? 'USD').toString();
     final h = _remaining.inHours;
     final m = _remaining.inMinutes % 60;
     final s = _remaining.inSeconds % 60;
@@ -660,8 +664,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
                   Text('Prix actuel', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12)),
                   const SizedBox(height: 4),
                   ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [_accentColor, _accentColor2]).createShader(b),
-                    child: Text('\$${_currentPrice.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
-                  Text('Départ: \$${startP.toStringAsFixed(2)}', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+                    child: Text(CurrencyFormatter.format(_currentPrice, currencyCode: cur), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
+                  Text('Départ: ${CurrencyFormatter.format(startP, currencyCode: cur)}', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
                 ]),
                 const Spacer(),
                 if (winner != null) Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -695,7 +699,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
                   Text('@$bidder', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [_accentColor, _accentColor2]).createShader(b),
-                    child: Text('\$${amt.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800))),
+                    child: Text(CurrencyFormatter.format(amt, currencyCode: cur), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800))),
                 ]),
               );
             }),
@@ -780,16 +784,16 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
             ],
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Enchère min: \$${minNext.toStringAsFixed(2)}', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+                Text('Enchère min: ${CurrencyFormatter.format(minNext, currencyCode: cur)}', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
                 const SizedBox(height: 4),
                 TextField(
                   controller: _bidCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                   decoration: InputDecoration(
-                    hintText: '\$${minNext.toStringAsFixed(2)}',
+                    hintText: CurrencyFormatter.format(minNext, currencyCode: cur),
                     hintStyle: TextStyle(color: ZovaColors.text3Dark),
-                    prefixText: '\$ ',
+                    prefixText: '$cur ',
                     prefixStyle: const TextStyle(color: _accentColor, fontWeight: FontWeight.w700),
                     filled: true, fillColor: const Color(0xFF131320),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1e1e2e))),
@@ -846,7 +850,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Prix final : \$${_currentPrice.toStringAsFixed(2)}',
+                      'Prix final : ${CurrencyFormatter.format(_currentPrice, currencyCode: cur)}',
                       style: TextStyle(color: ZovaColors.text3Dark, fontSize: 12),
                     ),
                   ],
@@ -862,7 +866,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
                 ),
                 onPressed: () => context.push('/orders'),
                 icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                label: const Text('Mes commandes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                label: Text(AppTranslations.text(context, 'orders', 'Mes commandes'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ],
           ),

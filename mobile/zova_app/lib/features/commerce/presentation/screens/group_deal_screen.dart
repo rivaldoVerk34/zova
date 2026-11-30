@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/utils/currency_formatter.dart';
 
 class GroupDealScreen extends ConsumerStatefulWidget {
   final String productId;
@@ -60,9 +61,11 @@ class _GroupDealScreenState extends ConsumerState<GroupDealScreen> with TickerPr
       final r = await _api.post('/group-deals/${_deal!['id']}/join', data: {});
       setState(() { _joining = false; });
       if (!mounted) return;
+      final cur = (_deal!['currency_code'] ?? 'XOF').toString();
+      final currPrice = num.tryParse(r.data['current_price']?.toString() ?? '0') ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: const Color(0xFF00FFD1),
-        content: Text('✅ Rejoint ! Prix actuel: ${r.data['current_price']} FCFA', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        content: Text('✅ Rejoint ! Prix actuel: ${CurrencyFormatter.format(currPrice, currencyCode: cur)}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
       ));
       _loadDeal();
     } catch (e) {
@@ -115,9 +118,10 @@ class _GroupDealScreenState extends ConsumerState<GroupDealScreen> with TickerPr
   Widget _buildDeal() {
     final count = (_deal!['participants_count'] as num?)?.toInt() ?? 0;
     final max = (_deal!['max_participants'] as num?)?.toInt() ?? 10;
-    final price2 = _deal!['price_2'];
-    final price3 = _deal!['price_3plus'];
-    final original = _deal!['original_price'];
+    final cur = (_deal!['currency_code'] ?? 'XOF').toString();
+    final price2 = num.tryParse(_deal!['price_2']?.toString() ?? '0') ?? 0;
+    final price3 = num.tryParse(_deal!['price_3plus']?.toString() ?? '0') ?? 0;
+    final original = num.tryParse(_deal!['original_price']?.toString() ?? '0') ?? 0;
     _updateTimer();
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -154,9 +158,9 @@ class _GroupDealScreenState extends ConsumerState<GroupDealScreen> with TickerPr
         // Price tiers
         const Text('🎯 Prix selon le groupe', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
-        _priceTile('1 personne', '$original FCFA', active: count < 2, color: Colors.white38),
-        _priceTile('2 personnes', '$price2 FCFA', active: count == 2, color: const Color(0xFF00FFD1)),
-        _priceTile('3+ personnes', '$price3 FCFA 🔥', active: count >= 3, color: const Color(0xFFFF6B35)),
+        _priceTile('1 personne', CurrencyFormatter.format(original, currencyCode: cur), active: count < 2, color: Colors.white38),
+        _priceTile('2 personnes', CurrencyFormatter.format(price2, currencyCode: cur), active: count == 2, color: const Color(0xFF00FFD1)),
+        _priceTile('3+ personnes', '${CurrencyFormatter.format(price3, currencyCode: cur)} 🔥', active: count >= 3, color: const Color(0xFFFF6B35)),
         const SizedBox(height: 28),
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child:
           Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13))),

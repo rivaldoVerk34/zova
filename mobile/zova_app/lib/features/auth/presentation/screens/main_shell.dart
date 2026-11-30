@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/i18n/app_localizations.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   final Widget child;
@@ -57,7 +58,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                   children: [
                     _NavItem(
                       icon: Icons.home_rounded,
-                      label: 'Accueil',
+                      label: AppTranslations.text(context, 'nav_home', 'Accueil'),
                       active: idx == 0,
                       onTap: () {
                         HapticFeedback.selectionClick();
@@ -66,7 +67,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                     ),
                     _NavItem(
                       icon: Icons.store_rounded,
-                      label: 'Explorer',
+                      label: AppTranslations.text(context, 'nav_explore', 'Explorer'),
                       active: idx == 1,
                       onTap: () {
                         HapticFeedback.selectionClick();
@@ -98,7 +99,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                     ),
                     _NavItem(
                       icon: Icons.chat_bubble_rounded,
-                      label: 'Messages',
+                      label: AppTranslations.text(context, 'nav_messages', 'Messages'),
                       active: idx == 3,
                       onTap: () {
                         HapticFeedback.selectionClick();
@@ -107,7 +108,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                     ),
                     _NavItem(
                       icon: Icons.person_rounded,
-                      label: 'Profil',
+                      label: AppTranslations.text(context, 'nav_profile', 'Profil'),
                       active: idx == 4,
                       onTap: () {
                         HapticFeedback.selectionClick();

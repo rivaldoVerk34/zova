@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/utils/currency_formatter.dart';
 
 class EscrowQrScannerScreen extends ConsumerStatefulWidget {
   const EscrowQrScannerScreen({super.key});
@@ -81,8 +82,9 @@ class _EscrowQrScannerScreenState extends ConsumerState<EscrowQrScannerScreen>
 
       if (data != null && data['success'] == true) {
         HapticFeedback.heavyImpact();
-        final amount = data['amount_released'] ?? 0;
-        _showSuccessDialog(data['message'] ?? '🎉 Séquestre validé ! $amount FCFA débloqués.');
+        final amount = num.tryParse(data['amount_released']?.toString() ?? '0') ?? 0;
+        final cur = (data['currency_code'] ?? 'XOF').toString();
+        _showSuccessDialog(data['message'] ?? '🎉 Séquestre validé ! ${CurrencyFormatter.format(amount, currencyCode: cur)} débloqués.');
         _tokenInputCtrl.clear();
       } else {
         HapticFeedback.vibrate();

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/api/zova_api.dart';
 import '../../../../core/services/secure_storage_service.dart';
 
@@ -277,7 +278,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with SingleTick
                           Text('Déjà membre ? ', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 14)),
                           GestureDetector(
                             onTap: () => context.go('/login'),
-                            child: const Text('Se connecter', style: TextStyle(color: ZovaColors.primary, fontSize: 14, fontWeight: FontWeight.w700)),
+                            child: Text(AppTranslations.text(context, 'login', 'Se connecter'), style: const TextStyle(color: ZovaColors.primary, fontSize: 14, fontWeight: FontWeight.w700)),
                           ),
                         ]),
                       ],
