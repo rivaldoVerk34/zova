@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/api/zova_api.dart';
+import '../../../../core/utils/currency_formatter.dart';
 
 final _impactProvider = FutureProvider.autoDispose<Map<String,dynamic>>((ref) async {
   return ref.read(zovaApiProvider).getImpactMetrics();
@@ -65,7 +66,7 @@ class ImpactScreen extends ConsumerWidget {
                         style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800, fontFamily: 'Syne'))),
                     const Text('Volume de transactions total (GMV)', style: TextStyle(color: Colors.white70, fontSize: 13)),
                     const SizedBox(height: 4),
-                    Text('via Mobile Money MTN · Orange · Wave', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
+                    Text('Paiements internationaux · Mobile Money · Cartes · Crypto', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
                   ]),
                 ),
 
@@ -146,7 +147,7 @@ class ImpactScreen extends ConsumerWidget {
                           Text(charity['name'] as String? ?? '', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                           Text('$donors donateurs', style: TextStyle(color: ZovaColors.text3Dark, fontSize: 11)),
                         ])),
-                        Text('${_fmtMoney(raised)} FCFA', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 13, fontWeight: FontWeight.w700)),
+                        Text(CurrencyFormatter.format(raised, currencyCode: (charity['currency_code'] ?? 'XOF').toString()), style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 13, fontWeight: FontWeight.w700)),
                       ]),
                     );
                   }),
@@ -162,18 +163,10 @@ class ImpactScreen extends ConsumerWidget {
                     Row(children: [
                       const Icon(Icons.verified_outlined, color: ZovaColors.success, size: 16),
                       const SizedBox(width: 8),
-                      const Text('Données certifiées', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                      const Text('Données temps réel', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
                     ]),
                     const SizedBox(height: 6),
-                    Text('Ces métriques sont calculées en temps réel depuis notre base de données PostgreSQL. Disponibles pour les investisseurs, bailleurs de fonds et partenaires institutionnels.', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 11, height: 1.5)),
-                    const SizedBox(height: 10),
-                    Row(children: [
-                      _Tag('GGGI Partenaire'),
-                      const SizedBox(width: 8),
-                      _Tag('KOICA Lauréat'),
-                      const SizedBox(width: 8),
-                      _Tag('SDG Aligned'),
-                    ]),
+                    Text('Ces métriques sont calculées directement depuis notre base de données PostgreSQL.', style: TextStyle(color: ZovaColors.text2Dark, fontSize: 11, height: 1.5)),
                   ]),
                 ),
                 const SizedBox(height: 24),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dio/dio.dart';
 import '../../../../core/api/zova_api.dart';
 
 class SellerProScreen extends ConsumerStatefulWidget {
@@ -87,9 +88,20 @@ class _SellerProScreenState extends ConsumerState<SellerProScreen>
       );
     } catch (e) {
       if (!mounted) return;
+      String msg = 'Impossible de finaliser l\'abonnement. Réessayez.';
+      if (e is DioException) {
+        if (e.response?.statusCode == 401) {
+          msg = 'Session expirée. Veuillez vous reconnecter.';
+        } else {
+          final data = e.response?.data;
+          if (data is Map) {
+            msg = data['error']?['message']?.toString() ?? data['message']?.toString() ?? msg;
+          }
+        }
+      }
       setState(() {
         _subscribing = false;
-        _error = e.toString().replaceAll('Exception:', '').trim();
+        _error = msg;
       });
     }
   }

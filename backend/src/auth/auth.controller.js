@@ -13,7 +13,7 @@ const device = (req) => ({
 const REFRESH_COOKIE_OPTS = {
   httpOnly: true,
   secure:   process.env.NODE_ENV === 'production',
-  sameSite: 'strict',
+  sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
   maxAge:   30 * 24 * 3600 * 1000,
   path:     '/api/v1/auth/refresh',
 };
