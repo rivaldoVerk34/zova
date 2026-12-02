@@ -150,3 +150,9 @@ export async function connectDB() {
   appClient.release();
   console.log('✅ PostgreSQL connecté (pool applicatif RLS)');
 }
+
+export async function closeDB() {
+  const closings = [pool.end(), appPool.end()];
+  if (readPool !== pool) closings.push(readPool.end());
+  await Promise.allSettled(closings);
+}

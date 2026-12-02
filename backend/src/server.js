@@ -8,8 +8,8 @@ import { createServer } from 'http';
 import { Server as SocketIO } from 'socket.io';
 import jwt from 'jsonwebtoken';
 
-import { connectDB, db } from './config/database.js';
-import { connectRedis } from './config/redis.js';
+import { connectDB, closeDB, db } from './config/database.js';
+import { connectRedis, redis } from './config/redis.js';
 import { startScoringWorker } from './videos/videoScoring.worker.js';
 import { startSessionCleanupWorker } from './auth/sessionCleanup.worker.js';
 import { startAuctionClosingWorker } from './auctions/auctionClosing.worker.js';
@@ -248,11 +248,42 @@ app.use(notFound);
 app.use(errorHandler);
 
 // ==========================================
-// GESTION ERREURS
+// GESTION ERREURS & GRACEFUL SHUTDOWN
 // ==========================================
+
+let isShuttingDown = false;
+
+async function shutdown(signal, exitCode = 0) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`\n🛑 Arrêt propre (${signal})...`);
+
+  const forceExitTimer = setTimeout(() => {
+    console.error('⏱️  Timeout arrêt propre — sortie forcée');
+    process.exit(1);
+  }, 10_000);
+  forceExitTimer.unref();
+
+  try {
+    await new Promise((resolve) => io.close(() => resolve()));
+    await new Promise((resolve) => httpServer.close(() => resolve()));
+    await closeDB();
+    if (redis) await redis.quit().catch(() => {});
+  } catch (err) {
+    console.error('Erreur lors de l\'arrêt propre:', err.message);
+  } finally {
+    process.exit(exitCode);
+  }
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM', 0));
+process.on('SIGINT',  () => shutdown('SIGINT', 0));
 
 process.on('uncaughtException', (err) => {
   console.error('💥 Erreur non capturée:', err);
+  if (process.env.NODE_ENV === 'production') {
+    shutdown('uncaughtException', 1);
+  }
 });
 
 process.on('unhandledRejection', (reason) => {

@@ -7,12 +7,12 @@
   "scripts": {
     "dev": "nodemon --watch src src/server.js",
     "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
     "db:migrate": "node src/db/migrate.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1019.0",
     "@aws-sdk/s3-request-presigner": "^3.1019.0",
-    "aws-sdk": "^2.1693.0",
     "axios": "^1.18.1",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^1.41.3",
