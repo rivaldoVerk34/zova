@@ -134,12 +134,32 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
         if (!mounted) return;
         if (chunk['delta'] is String) {
           appendOrCreate(chunk['delta'] as String);
-        } else if (chunk['error'] == true) {
-          appendOrCreate(_getFallbackReply(content), replace: true);
+        } else if (chunk['error'] == true && assistantIndex == null) {
+          throw Exception('stream_error');
         }
       }
+      if (assistantIndex == null) {
+        throw Exception('empty_stream');
+      }
     } catch (_) {
-      if (mounted) appendOrCreate(_getFallbackReply(content), replace: true);
+      // Fallback sur l'endpoint REST standard (fiable sur Web & mobile)
+      try {
+        final data = await ref.read(zovaApiProvider).sendAssistantMessage(content);
+        if (!mounted) return;
+        final replyObj = data['reply'];
+        final replyText = replyObj is Map
+            ? (replyObj['content']?.toString() ?? '')
+            : (replyObj?.toString() ?? '');
+        if (replyText.isNotEmpty) {
+          appendOrCreate(replyText, replace: true);
+        } else {
+          appendOrCreate('Désolé, aucune réponse reçue du serveur.', replace: true);
+        }
+      } catch (err) {
+        if (mounted) {
+          appendOrCreate('⚠️ Impossible de joindre l\'assistant IA. Vérifiez votre connexion ou reconnectez-vous.', replace: true);
+        }
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollBottom();

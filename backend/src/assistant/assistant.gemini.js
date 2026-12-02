@@ -1,4 +1,4 @@
-const GEMINI_MODELS = ['gemini-1.5-flash', 'gemini-flash-latest'];
+const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
 
 function buildSystemContext(username, context = null) {
   let userDetails = `Utilisateur actuel : @${username}`;
@@ -169,7 +169,10 @@ export async function streamGemini(message, username, history, assistantId, cont
         }
       );
 
-      if (!res.body) continue;
+      if (!res.ok || !res.body) {
+        console.warn(`Gemini stream ${model} HTTP ${res.status}`);
+        continue;
+      }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -224,7 +227,7 @@ Réponds UNIQUEMENT par un JSON valide de 3 chaînes courtes (ex: ["Voir mes com
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

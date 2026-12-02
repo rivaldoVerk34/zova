@@ -228,13 +228,9 @@ class ZovaApi {
   }
 
   Future<Map<String, dynamic>> sendAssistantMessage(String message) async {
-    try {
-      final res = await _dio.post('/assistant/message', data: {'message': message});
-      final data = res.data;
-      return data['data'] ?? {};
-    } catch (_) {
-      return {'reply': 'Je suis l\'Assistant IA ZOVA. Comment puis-je vous aider ?'};
-    }
+    final res = await _dio.post('/assistant/message', data: {'message': message});
+    final data = res.data;
+    return Map<String, dynamic>.from(data['data'] ?? {});
   }
 
   /// Version streaming : émet un événement par morceau de texte reçu ({'delta': '...'})
