@@ -54,9 +54,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final pwd = _pwdCtrl.text;
 
     if (name.isEmpty || email.isEmpty || pwd.isEmpty) return 'Veuillez remplir tous les champs';
-    if (name.length < 3) return 'Le nom d\'utilisateur doit avoir au moins 3 caractères';
-    if (!RegExp(r'^[\w.]+@[\w]+\.[a-z]{2,}$').hasMatch(email)) return 'Adresse email invalide';
-    if (pwd.length < 8) return 'Le mot de passe doit avoir au moins 8 caractères';
+    if (!RegExp(r'^[a-zA-Z0-9._]{3,30}$').hasMatch(name)) {
+      return 'Pseudo : 3 à 30 caractères (lettres, chiffres, . ou _)';
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) return 'Adresse email invalide';
+    if (pwd.length < 8 ||
+        !RegExp(r'[A-Z]').hasMatch(pwd) ||
+        !RegExp(r'[a-z]').hasMatch(pwd) ||
+        !RegExp(r'\d').hasMatch(pwd)) {
+      return 'Mot de passe : 8+ car., 1 majuscule, 1 minuscule et 1 chiffre';
+    }
     if (!_agreed) return 'Vous devez accepter les conditions d\'utilisation';
     return null;
   }
@@ -83,11 +90,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       await ref.read(authStateProvider.notifier).loadUser();
       if (mounted) context.go('/feed');
     } catch (e) {
-      try {
-        await ref.read(authStateProvider.notifier).login(_emailCtrl.text.trim(), _pwdCtrl.text);
-        if (mounted) context.go('/feed');
-      } catch (_) {
-        if (mounted) setState(() => _error = e.toString().replaceAll('Exception: ', ''));
+      if (mounted) {
+        final msg = e is ZovaApiException
+            ? e.message
+            : e.toString().replaceAll('Exception: ', '');
+        setState(() => _error = msg);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -101,7 +108,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return AuthCurvedShell(
       subtitle: 'Créez votre compte pour commencer.',
-      onBack: () => context.pop(),
+      onBack: () => context.canPop() ? context.pop() : context.go('/login'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
