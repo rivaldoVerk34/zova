@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:zova_app/core/services/secure_storage_service.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/zova_api.dart';
 
@@ -62,46 +61,33 @@ class AuthNotifier extends StateNotifier<AuthUser?> {
   }
 
   Future<void> login(String identifier, String password) async {
-    debugPrint('🔥 AUTH LOGIN START: $identifier');
-    
     try {
       final result = await _api.login(identifier, password);
-      
-      debugPrint('🔥 LOGIN RESULT: $result');
-      debugPrint('🔥 RESULT TYPE: ${result.runtimeType}');
-
-      
 
       final String? token = result['accessToken'] ?? result['token'];
       final String? refreshToken = result['refreshToken'];
-      final Map<String, dynamic>? userData = result['user'] is Map<String, dynamic> 
+      final Map<String, dynamic>? userData = result['user'] is Map<String, dynamic>
           ? result['user'] as Map<String, dynamic>
           : null;
 
-      if (token != null) {
-        debugPrint('🔥 TOKEN: ${token.substring(0, token.length > 20 ? 20 : token.length)}...');
-      }
-      debugPrint('🔥 USER DATA: $userData');
-
       if (token == null) {
-        throw Exception('Token manquant dans la réponse: ${result.keys}');
+        throw Exception('Token manquant dans la réponse');
       }
-      
+
       if (userData == null) {
-        throw Exception('User manquant dans la réponse: ${result.keys}');
+        throw Exception('Données utilisateur manquantes dans la réponse');
       }
 
       await _storage.write(key: 'access_token', value: token);
       if (refreshToken != null) {
         await _storage.write(key: 'refresh_token', value: refreshToken);
       }
-      
+
       state = AuthUser.fromJson(userData);
-      debugPrint('🔥 AUTH STATE: ${state?.username}');
-      
-    } catch (e, stack) {
-      debugPrint('🔥 AUTH LOGIN ERROR: $e');
-      debugPrint('🔥 STACK: $stack');
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('AUTH LOGIN ERROR: $e');
+      }
       rethrow;
     }
   }

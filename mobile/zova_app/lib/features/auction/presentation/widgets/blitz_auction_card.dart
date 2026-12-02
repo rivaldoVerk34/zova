@@ -29,7 +29,7 @@ class _BlitzAuctionCardState extends State<BlitzAuctionCard> {
 
   @override
   void initState() {
-    super.initState()
+    super.initState();
     _remainingSeconds = widget.durationSeconds;
     _startTimer();
   }
