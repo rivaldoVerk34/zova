@@ -302,10 +302,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               unselectedLabelColor: ZovaColors.text3Dark,
               indicatorColor: ZovaColors.primary,
               indicatorWeight: 2,
-              tabs: const [
-                Tab(text: 'Vidéos'),
-                Tab(text: 'À propos'),
-                Tab(text: 'Boutique'),
+              tabs: [
+                Tab(text: AppTranslations.text(context, 'videos', 'Vidéos')),
+                Tab(text: AppTranslations.text(context, 'about', 'À propos')),
+                Tab(text: AppTranslations.text(context, 'shop', 'Boutique')),
               ],
             ),
           ),
@@ -315,11 +315,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Row(children: [
-              _StatItem(label: 'Abonnés', value: _formatCount(followers)),
+              _StatItem(label: AppTranslations.text(context, 'followers', 'Abonnés'), value: _formatCount(followers)),
               const SizedBox(width: 24),
-              _StatItem(label: 'Abonnements', value: _formatCount(following)),
+              _StatItem(label: AppTranslations.text(context, 'following', 'Abonnements'), value: _formatCount(following)),
               const SizedBox(width: 24),
-              _StatItem(label: 'Likes', value: _formatCount(likes)),
+              _StatItem(label: AppTranslations.text(context, 'likes', 'Likes'), value: _formatCount(likes)),
               const Spacer(),
               GestureDetector(
                 onTap: _openEditProfile,
@@ -330,10 +330,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: ZovaColors.bg4),
                   ),
-                  child: const Row(children: [
-                    Icon(Icons.edit_rounded, color: Colors.white, size: 14),
-                    SizedBox(width: 6),
-                    Text('Modifier', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                  child: Row(children: [
+                    const Icon(Icons.edit_rounded, color: Colors.white, size: 14),
+                    const SizedBox(width: 6),
+                    Text(AppTranslations.text(context, 'edit', 'Modifier'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                   ]),
                 ),
               ),
@@ -357,10 +357,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                   gradient: ZovaColors.gradientPrimary,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.stars_rounded, color: Colors.white, size: 12),
-                  SizedBox(width: 4),
-                  Text('Créateur', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.stars_rounded, color: Colors.white, size: 12),
+                  const SizedBox(width: 4),
+                  Text(AppTranslations.text(context, 'creator', 'Créateur'), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
                 ]),
               ),
             ]),
@@ -372,7 +372,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           Expanded(child: TabBarView(controller: _tabCtrl, children: [
             // ── Tab Vidéos ──
             _videos.isEmpty
-              ? _EmptyTab(icon: '🎬', label: 'Aucune vidéo', sub: 'Publie ta première vidéo !')
+              ? _EmptyTab(icon: '🎬', label: AppTranslations.text(context, 'no_videos', 'Aucune vidéo'), sub: AppTranslations.text(context, 'publish_first', 'Publie ta première vidéo !'))
               : GridView.builder(
                   padding: const EdgeInsets.all(2),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -510,14 +510,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   Widget _buildServicesBar(BuildContext context) {
     // Hubs de monétisation, gamification et sécurité ZOVA
     final services = [
-      {'icon': Icons.account_balance_wallet_rounded, 'label': 'Portefeuille', 'route': '/wallet', 'color': ZovaColors.accent},
-      {'icon': Icons.verified_rounded, 'label': 'Vendeur Or', 'route': '/seller-pro', 'color': const Color(0xFFFFD700)},
-      {'icon': Icons.auto_awesome_rounded, 'label': 'Copilote IA', 'route': '/assistant', 'color': const Color(0xFF00FFD1)},
-      {'icon': Icons.stars_rounded, 'label': 'Roue Cadeaux', 'route': '/rewards/wheel', 'color': ZovaColors.gold},
-      {'icon': Icons.qr_code_scanner_rounded, 'label': 'Séquestre QR', 'route': '/escrow/qr', 'color': ZovaColors.success},
-      {'icon': Icons.card_giftcard_rounded, 'label': 'Ambassadeur', 'route': '/ambassador', 'color': ZovaColors.primary},
-      {'icon': Icons.bolt_rounded, 'label': 'Flash Sales', 'route': '/flash-sales', 'color': const Color(0xFFFF6B00)},
-      {'icon': Icons.public_rounded, 'label': 'Impact', 'route': '/impact', 'color': ZovaColors.secondary},
+      {'icon': Icons.account_balance_wallet_rounded, 'label': AppTranslations.text(context, 'wallet', 'Portefeuille'), 'route': '/wallet', 'color': ZovaColors.accent},
+      {'icon': Icons.verified_rounded, 'label': AppTranslations.text(context, 'seller_gold', 'Vendeur Or'), 'route': '/seller-pro', 'color': const Color(0xFFFFD700)},
+      {'icon': Icons.auto_awesome_rounded, 'label': AppTranslations.text(context, 'ai_copilot', 'Copilote IA'), 'route': '/assistant', 'color': const Color(0xFF00FFD1)},
+      {'icon': Icons.stars_rounded, 'label': AppTranslations.text(context, 'gift_wheel', 'Roue Cadeaux'), 'route': '/rewards/wheel', 'color': ZovaColors.gold},
+      {'icon': Icons.qr_code_scanner_rounded, 'label': AppTranslations.text(context, 'escrow_qr', 'Séquestre QR'), 'route': '/escrow/qr', 'color': ZovaColors.success},
+      {'icon': Icons.card_giftcard_rounded, 'label': AppTranslations.text(context, 'ambassador', 'Ambassadeur'), 'route': '/ambassador', 'color': ZovaColors.primary},
+      {'icon': Icons.bolt_rounded, 'label': AppTranslations.text(context, 'flash_sales', 'Flash Sales'), 'route': '/flash-sales', 'color': const Color(0xFFFF6B00)},
+      {'icon': Icons.public_rounded, 'label': AppTranslations.text(context, 'impact', 'Impact'), 'route': '/impact', 'color': ZovaColors.secondary},
     ];
 
     return SizedBox(
