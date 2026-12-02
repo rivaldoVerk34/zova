@@ -173,7 +173,17 @@ class AppTranslations {
   };
 
   static String text(BuildContext context, String key, [String defaultText = '']) {
-    final locale = Localizations.localeOf(context).languageCode;
+    final scope = context.dependOnInheritedWidgetOfExactType<AppLocaleScope>();
+    final locale = scope?.languageCode ?? Localizations.localeOf(context).languageCode;
     return _localizedValues[locale]?[key] ?? _localizedValues['fr']?[key] ?? defaultText;
   }
+}
+
+/// Fournit la langue sélectionnée (y compris 'fon') sans casser MaterialLocalizations.
+class AppLocaleScope extends InheritedWidget {
+  final String languageCode;
+  const AppLocaleScope({super.key, required this.languageCode, required super.child});
+
+  @override
+  bool updateShouldNotify(AppLocaleScope oldWidget) => oldWidget.languageCode != languageCode;
 }

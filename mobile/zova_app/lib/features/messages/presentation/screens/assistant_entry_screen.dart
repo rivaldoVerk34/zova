@@ -17,6 +17,7 @@ class _AssistantEntryScreenState extends ConsumerState<AssistantEntryScreen>
   late Animation<double> _glowAnim;
   bool _hasError = false;
   String _errorMessage = '';
+  String? _conversationId;
 
   @override
   void initState() {
@@ -48,11 +49,7 @@ class _AssistantEntryScreenState extends ConsumerState<AssistantEntryScreen>
       if (!mounted) return;
       final conversationId =
           (data['conversationId'] ?? data['id'] ?? '').toString();
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => AssistantChatScreen(conversationId: conversationId),
-        ),
-      );
+      setState(() => _conversationId = conversationId);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -64,6 +61,9 @@ class _AssistantEntryScreenState extends ConsumerState<AssistantEntryScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_conversationId != null) {
+      return AssistantChatScreen(conversationId: _conversationId!);
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF0A0D18),
       body: Center(

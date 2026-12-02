@@ -95,18 +95,18 @@ export interface ApiWalletResponse {
 export const walletApi = {
   /** Solde fiat + historique transactions */
   getWallet: (): Promise<ApiWalletResponse> =>
-    api.get<ApiWalletResponse>('/payments/wallet'),
+    api.get<ApiWalletResponse>('/api/v1/payments/wallet'),
 
   /** Lancer un retrait */
   withdraw: (amount: number, paymentMethodId: string): Promise<{ success: boolean; message: string }> =>
-    api.post('/payments/wallet/withdraw', { amount, paymentMethodId }),
+    api.post('/api/v1/payments/wallet/withdraw', { amount, paymentMethodId }),
 
   /** Acheter des coins ZOVA */
   buyCoins: (packageId: string, provider: 'fedapay' | 'nowpayments', payCurrency?: string): Promise<{ checkout_url?: string; pay_address?: string }> =>
-    api.post('/payments/coins/buy', { packageId, provider, payCurrency }),
+    api.post('/api/v1/payments/coins/buy', { packageId, provider, payCurrency }),
 
   /** Solde coins */
   getCoinBalance: (): Promise<{ balance: number }> =>
-    api.get<{ balance: number }>('/payments/coins/balance'),
+    api.get<{ balance: number }>('/api/v1/payments/coins/balance'),
 };
 

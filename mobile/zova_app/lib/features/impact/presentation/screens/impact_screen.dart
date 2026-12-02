@@ -71,10 +71,16 @@ class ImpactScreen extends ConsumerWidget {
 
                 const SizedBox(height: 16),
 
-                // Grille métriques
-                GridView.count(
-                  shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.3,
+                // Grille métriques responsive (mobile & desktop)
+                GridView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 260,
+                    mainAxisExtent: 118,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
                   children: [
                     _MetricCard('👥', 'Utilisateurs', _fmt(int.tryParse(m['total_users']?.toString() ?? '0') ?? 0), ZovaColors.primary),
                     _MetricCard('🎬', 'Créateurs actifs', _fmt(int.tryParse(m['active_creators']?.toString() ?? '0') ?? 0), ZovaColors.accent),

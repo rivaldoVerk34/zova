@@ -33,26 +33,32 @@ class ZovaApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
     final currentLocale = ref.watch(localeProvider);
 
-    return MaterialApp.router(
-      title:                      'ZOVA',
-      debugShowCheckedModeBanner: false,
-      theme:                      ZovaTheme.light(),
-      darkTheme:                  ZovaTheme.dark(),
-      themeMode:                  ThemeMode.dark,
-      locale:                     currentLocale,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('fr'),
-        Locale('en'),
-        Locale('es'),
-        Locale('ar'),
-        Locale('fon'),
-      ],
-      routerConfig:               router,
+    final materialLocale = currentLocale.languageCode == 'fon'
+        ? const Locale('fr')
+        : currentLocale;
+
+    return AppLocaleScope(
+      languageCode: currentLocale.languageCode,
+      child: MaterialApp.router(
+        title:                      'ZOVA',
+        debugShowCheckedModeBanner: false,
+        theme:                      ZovaTheme.light(),
+        darkTheme:                  ZovaTheme.dark(),
+        themeMode:                  ThemeMode.dark,
+        locale:                     materialLocale,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('fr'),
+          Locale('en'),
+          Locale('es'),
+          Locale('ar'),
+        ],
+        routerConfig:               router,
+      ),
     );
   }
 }

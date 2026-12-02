@@ -24,3 +24,4 @@ test('generateTokens et verifyAccessToken/verifyRefreshToken fonctionnent et iso
   // Un access token ne doit pas passer verifyRefreshToken
   assert.throws(() => verifyRefreshToken(accessToken));
 });
+

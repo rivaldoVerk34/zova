@@ -11,3 +11,4 @@ test('verifyAndReleaseEscrowQr rejette un token QR vide', async () => {
     /Token QR requis/
   );
 });
+

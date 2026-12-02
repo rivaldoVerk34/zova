@@ -31,3 +31,4 @@ test('auction.service.create rejette une durée hors bornes (< 5 min ou > 10080 
     /Durée invalide/
   );
 });
+
