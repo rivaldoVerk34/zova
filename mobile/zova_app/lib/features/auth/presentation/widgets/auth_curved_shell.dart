@@ -202,16 +202,30 @@ class AuthLabelField extends StatelessWidget {
             keyboardType: keyboardType,
             obscureText: obscureText,
             onSubmitted: onSubmitted,
+            cursorColor: const Color(0xFF0B0B0F),
             style: const TextStyle(
               color: Color(0xFF111827),
               fontSize: 14,
               fontWeight: FontWeight.w500,
             ),
             decoration: InputDecoration(
+              filled: true,
+              fillColor: const Color(0xFFF3F4F6),
               hintText: hint,
               hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
               suffixIcon: suffixIcon,
-              border: InputBorder.none,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
@@ -328,3 +342,4 @@ class AuthCircleOAuthButton extends StatelessWidget {
     );
   }
 }
+

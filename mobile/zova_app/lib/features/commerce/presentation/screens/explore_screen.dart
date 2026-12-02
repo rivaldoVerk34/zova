@@ -235,13 +235,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       controller: _searchCtrl,
                       focusNode: _searchFocus,
                       onChanged: (v) => setState(() => _query = v.trim()),
+                      cursorColor: _textPrimary,
                       style: TextStyle(color: _textPrimary, fontSize: 14),
                       decoration: InputDecoration(
+                        filled: false,
                         hintText: _showVideos
                             ? 'Rechercher une vidéo...'
                             : 'Rechercher un produit...',
                         hintStyle: TextStyle(color: _textSecondary, fontSize: 13),
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                         isDense: true,
                       ),
                     ),
