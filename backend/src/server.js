@@ -111,7 +111,21 @@ app.options('*', cors());
 // MIDDLEWARES STANDARD
 // ==========================================
 
-app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+app.use(helmet({
+  contentSecurityPolicy: isDev
+    ? false
+    : {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", 'https://accounts.google.com'],
+          connectSrc: ["'self'", 'https:', 'wss:'],
+          imgSrc: ["'self'", 'data:', 'https://res.cloudinary.com', 'https:'],
+          mediaSrc: ["'self'", 'https://res.cloudinary.com', 'https:'],
+          frameAncestors: ["'none'"],
+        },
+      },
+  crossOriginEmbedderPolicy: false,
+}));
 app.use(compression());
 app.use('/api/v1/payments/webhook/nowpayments', express.json({
   verify: (req, res, buf) => { req.rawBody = JSON.parse(buf.toString()); }
