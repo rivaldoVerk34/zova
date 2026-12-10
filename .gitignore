@@ -5,3 +5,14 @@ node_modules/
 .DS_Store
 *.log
 backend/server.log
+
+# Exemples d'env autorisés
+!.env.example
+
+# Android / signature
+*.jks
+*.keystore
+key.properties
+google-services.json
+*.p12
+frontend/dist/
