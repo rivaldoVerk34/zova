@@ -599,8 +599,9 @@ export async function findActiveCoupon(code) {
   const { rows } = await db.query(`
     SELECT * FROM coupons
     WHERE UPPER(code) = $1 AND is_active = TRUE
-      AND valid_from <= NOW() AND valid_until >= NOW()
-      AND used_count < max_uses
+      AND valid_from <= NOW()
+      AND (valid_until IS NULL OR valid_until >= NOW())
+      AND (max_uses IS NULL OR used_count < max_uses)
   `, [code]);
   return rows[0] || null;
 }
