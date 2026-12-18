@@ -13,11 +13,9 @@ function createDistributedStore(prefix, windowMs) {
       const redisKey = `rl:${prefix}:${key}`;
       if (redis && redis.status === 'ready') {
         try {
-          const totalHits = await redis.incr(redisKey);
-          if (totalHits === 1) {
-            await redis.pexpire(redisKey, windowMs);
-          }
-          const pttl = await redis.pttl(redisKey);
+          const [[, totalHits], [, pttl0]] = await redis.multi().incr(redisKey).pttl(redisKey).exec();
+          if (pttl0 < 0) await redis.pexpire(redisKey, windowMs);
+          const pttl = pttl0 < 0 ? windowMs : pttl0;
           const resetTime = new Date(Date.now() + (pttl > 0 ? pttl : windowMs));
           return { totalHits, resetTime };
         } catch {

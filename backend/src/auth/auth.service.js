@@ -119,7 +119,7 @@ export async function sendOTP(userId, identifier, channel, purpose) {
   if (attempts === 1) await redis.expire(rlKey, 900);
   if (attempts > 3) throw new AppError('Trop de demandes OTP. Réessaie dans 15 minutes.', 429, 'OTP_RATE_LIMIT');
 
-  const code      = Math.floor(100000 + Math.random() * 900000).toString();
+  const code      = crypto.randomInt(100000, 1000000).toString();
   const codeHash  = await bcrypt.hash(code, 8);
   const expiresAt = new Date(Date.now() + OTP_TTL_SECONDS * 1000);
 

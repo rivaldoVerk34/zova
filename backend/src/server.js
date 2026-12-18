@@ -195,13 +195,15 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('typing', ({ conversationId }) => {
-    if (!conversationId || !socket.rooms.has(`conv:${conversationId}`)) return;
+  socket.on('typing', (payload) => {
+    const conversationId = payload?.conversationId;
+    if (typeof conversationId !== 'string' || !socket.rooms.has(`conv:${conversationId}`)) return;
     socket.to(`conv:${conversationId}`).emit('typing', { userId: authUserId });
   });
 
-  socket.on('stop_typing', ({ conversationId }) => {
-    if (!conversationId || !socket.rooms.has(`conv:${conversationId}`)) return;
+  socket.on('stop_typing', (payload) => {
+    const conversationId = payload?.conversationId;
+    if (typeof conversationId !== 'string' || !socket.rooms.has(`conv:${conversationId}`)) return;
     socket.to(`conv:${conversationId}`).emit('stop_typing', { userId: authUserId });
   });
 
