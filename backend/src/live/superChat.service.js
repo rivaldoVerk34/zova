@@ -2,25 +2,27 @@ import { db } from '../config/database.js';
 import { ValidationError } from '../core/errors/AppError.js';
 
 const COIN_VALUE_FCFA = 10; // 1 ZOVA Coin = 10 FCFA
-const PLATFORM_SHARE = 0.30;
-const HOST_SHARE = 0.70;
+// Hôte 70 % (arrondi à la pièce inférieure), plateforme : le reste
 
 export async function sendSuperChat(senderId, liveId, { message, coinAmount }) {
   if (!message?.trim()) throw new ValidationError('Message requis');
-  if (!coinAmount || coinAmount < 10) throw new ValidationError('Minimum 10 coins pour un Super-Chat');
+  coinAmount = Number(coinAmount);
+  if (!Number.isSafeInteger(coinAmount) || coinAmount < 10) throw new ValidationError('Minimum 10 coins pour un Super-Chat');
 
   const totalFcfa = coinAmount * COIN_VALUE_FCFA;
-  const platformShare = +(totalFcfa * PLATFORM_SHARE).toFixed(2);
-  const hostShare = +(totalFcfa * HOST_SHARE).toFixed(2);
+  const hostCoins = Math.floor((coinAmount * 70) / 100);
+  const hostShare = hostCoins * COIN_VALUE_FCFA;
+  const platformShare = totalFcfa - hostShare;
 
   return db.transaction(async (client) => {
     // Vérifier que le live est actif
     const live = await client.query(
-      `SELECT id, host_id FROM live_sessions WHERE id=$1 AND ended_at IS NULL FOR UPDATE`,
+      `SELECT id, creator_id AS host_id FROM live_streams WHERE id=$1 AND status='live' FOR UPDATE`,
       [liveId]
     );
     if (live.rows.length === 0) throw new ValidationError('Live introuvable ou terminé');
     const hostId = live.rows[0].host_id;
+    if (hostId === senderId) throw new ValidationError('Impossible de vous envoyer un Super-Chat');
 
     // Débiter les coins de l'expéditeur
     const coinDebit = await client.query(
@@ -36,7 +38,7 @@ export async function sendSuperChat(senderId, liveId, { message, coinAmount }) {
       `INSERT INTO coin_balances (user_id, balance, total_purchased, total_spent, updated_at)
        VALUES ($1, $2, 0, 0, NOW())
        ON CONFLICT (user_id) DO UPDATE SET balance = coin_balances.balance + $2, updated_at=NOW()`,
-      [hostId, Math.floor(coinAmount * HOST_SHARE)]
+      [hostId, hostCoins]
     );
 
     // Enregistrer le super chat
@@ -57,7 +59,7 @@ export async function sendSuperChat(senderId, liveId, { message, coinAmount }) {
       super_chat_id: sc.rows[0].id,
       message: message.trim(),
       coins_spent: coinAmount,
-      host_earned_coins: Math.floor(coinAmount * HOST_SHARE),
+      host_earned_coins: hostCoins,
       remaining_balance: coinDebit.rows[0].balance,
     };
   });

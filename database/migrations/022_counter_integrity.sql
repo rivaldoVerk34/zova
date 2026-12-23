@@ -6,6 +6,14 @@
 -- ligne de user_profiles ne les empêche pas de mettre à jour le profil d'un autre compte.
 
 -- ── Profil créateur : vidéos, produits, likes, vues (une seule définition) ──
+ALTER TABLE user_profiles
+  ADD COLUMN IF NOT EXISTS videos_count INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS products_count INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS followers_count INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS following_count INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS total_likes BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS total_views BIGINT NOT NULL DEFAULT 0;
+
 CREATE OR REPLACE FUNCTION recount_creator(p_user UUID) RETURNS VOID
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
   UPDATE user_profiles up SET

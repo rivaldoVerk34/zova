@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS group_deal_participants (
 -- Super-Chat Live
 CREATE TABLE IF NOT EXISTS live_super_chats (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  live_id UUID NOT NULL REFERENCES live_sessions(id),
+  live_id UUID NOT NULL REFERENCES live_streams(id),
   sender_id UUID NOT NULL REFERENCES users(id),
   host_id UUID NOT NULL REFERENCES users(id),
   message TEXT NOT NULL,

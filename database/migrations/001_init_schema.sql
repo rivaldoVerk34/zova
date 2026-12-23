@@ -409,9 +409,6 @@ CREATE TABLE product_variants (
     is_available        BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE UNIQUE INDEX variants_sku ON product_variants(seller_id, sku)
-    INCLUDE (product_id) -- nécessite une jointure, on dénormalise
-    WHERE is_available = TRUE;
 -- Correction : sku unique par produit
 CREATE UNIQUE INDEX variants_sku_product ON product_variants(product_id, sku);
 CREATE INDEX variants_product ON product_variants(product_id);

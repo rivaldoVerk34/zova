@@ -13,7 +13,7 @@ ADD COLUMN IF NOT EXISTS duration_seconds INTEGER DEFAULT 60;
 -- 3. Métadonnées 1-Swipe et AR sur les produits et paramètres
 ALTER TABLE products 
 ADD COLUMN IF NOT EXISTS ar_model_url TEXT,
-ADD COLUMN IF NOT EXISTS 3d_preview_url TEXT;
+ADD COLUMN IF NOT EXISTS preview_3d_url TEXT;
 
 ALTER TABLE user_settings 
 ADD COLUMN IF NOT EXISTS one_click_enabled BOOLEAN NOT NULL DEFAULT TRUE;

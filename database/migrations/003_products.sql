@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE INDEX IF NOT EXISTS idx_products_seller   ON products(seller_id);
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'active'
+  CHECK (status IN ('draft', 'active', 'paused', 'deleted'));
 CREATE INDEX IF NOT EXISTS idx_products_status   ON products(status);
 
 -- ------------------------------------------------------------
