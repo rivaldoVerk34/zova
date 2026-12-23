@@ -1,4 +1,5 @@
 import * as videosRepo from './videos.repository.js';
+import { recordWatch } from './watchView.js';
 import { uploadVideoToCloudinary } from './cloudinary.gateway.js';
 import {
   toVideoCardDTO,
@@ -146,15 +147,11 @@ export async function getVideoDetail(id) {
   const video = await videosRepo.findVideoById(id);
   if (!video) throw new NotFoundError('Vidéo introuvable');
 
-  await videosRepo.incrementViews(id);
   return toVideoDetailDTO(video);
 }
 
 export async function recordView(userId, videoId, { watchPct, watchMs, source }) {
-  await videosRepo.insertWatchHistory(userId, videoId, watchPct, watchMs, source);
-  if ((watchPct || 0) >= 80) {
-    await videosRepo.incrementViews(videoId);
-  }
+  await recordWatch(userId, videoId, watchPct, watchMs, source);
 }
 
 export async function deleteVideo(id, userId) {

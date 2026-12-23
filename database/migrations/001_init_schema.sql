@@ -847,7 +847,7 @@ CREATE UNIQUE INDEX coin_bal_user ON coin_balances(user_id);
 -- ============================================================
 
 CREATE TABLE audit_logs (
-    id              BIGSERIAL PRIMARY KEY,
+    id              BIGSERIAL,
     user_id         UUID REFERENCES users(id),
     action          VARCHAR(100) NOT NULL,
     entity_type     VARCHAR(50),
@@ -857,7 +857,8 @@ CREATE TABLE audit_logs (
     ip_address      INET,
     user_agent      TEXT,
     session_id      UUID,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (id, created_at)
 ) PARTITION BY RANGE (created_at);
 -- Créer des partitions mensuelles
 CREATE TABLE audit_logs_2025_01 PARTITION OF audit_logs FOR VALUES FROM ('2025-01-01') TO ('2025-02-01');

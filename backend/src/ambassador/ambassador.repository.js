@@ -62,8 +62,7 @@ export async function insertReferral(referrerId, referredId, code) {
 
 export async function incrementReferralCounters(ambassadorUserId) {
   await db.query(`
-    UPDATE ambassador_stats SET total_referrals = total_referrals + 1, active_referrals = active_referrals + 1, updated_at = NOW()
-    WHERE user_id = $1
+    SELECT recount_ambassador_referrals($1)
   `, [ambassadorUserId]);
 }
 

@@ -3,7 +3,7 @@ import {
   toCharityListItemDTO,
   toCharityDetailDTO,
 } from './charities.mapper.js';
-import { NotFoundError, ValidationError } from '../core/errors/AppError.js';
+import { AppError, NotFoundError, ValidationError } from '../core/errors/AppError.js';
 
 export async function listActive(category) {
   const rows = await charitiesRepo.findActive(category);
@@ -23,6 +23,8 @@ export async function getDetail(id) {
 }
 
 export async function donate(charityId, donorId, data) {
+  // Désactivé : aucun paiement n'est encore branché, un don ne doit jamais être compté sans argent reçu.
+  throw new AppError('Les dons en ligne ne sont pas encore disponibles', 503, 'DONATIONS_UNAVAILABLE');
   const amount = parseFloat(data.amount);
   if (!amount || amount < 100) {
     throw new ValidationError('Montant minimum: 100 FCFA');

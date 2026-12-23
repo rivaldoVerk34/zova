@@ -219,7 +219,6 @@ export async function createOrderWithItems(buyerId, sellerId, subtotal, currency
       if (oi.variant_id) {
         await trx.query(`UPDATE product_variants SET stock_quantity = stock_quantity - $1 WHERE id = $2`, [oi.quantity, oi.variant_id]);
       }
-      await trx.query(`UPDATE products SET total_sold = total_sold + $1 WHERE id = $2`, [oi.quantity, oi.product_id]);
     }
 
     await trx.query(
