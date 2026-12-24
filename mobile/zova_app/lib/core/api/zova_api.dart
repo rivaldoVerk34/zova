@@ -29,6 +29,9 @@ String get zovaSocketBaseUrl {
 
 final zovaApiProvider = Provider<ZovaApi>((ref) => ZovaApi());
 
+/// Clés des paiements pas encore aboutis, réutilisées en cas de nouvel essai.
+final _pendingKeys = <String, String>{};
+
 class ZovaApiException implements Exception {
   final String message, code;
   final int status;
@@ -88,14 +91,24 @@ class ZovaApi {
               p.contains('/tontines') ||
               p.contains('/auctions')) {
             final rand = Random.secure();
-            final key =
-                '${DateTime.now().microsecondsSinceEpoch}-${rand.nextInt(1 << 31)}-${rand.nextInt(1 << 31)}';
+            final fingerprint = '${options.path}|${options.data}';
+            final key = _pendingKeys.putIfAbsent(fingerprint, () =>
+                '${DateTime.now().microsecondsSinceEpoch}-${rand.nextInt(1 << 31)}-${rand.nextInt(1 << 31)}');
             options.headers['Idempotency-Key'] = key;
+            options.extra['idemFingerprint'] = fingerprint;
           }
         }
         handler.next(options);
       },
+      onResponse: (response, handler) {
+        _pendingKeys.remove(response.requestOptions.extra['idemFingerprint']);
+        handler.next(response);
+      },
       onError: (error, handler) async {
+        final code = error.response?.statusCode;
+        if (code != null && code < 500 && code != 409 && code != 401) {
+          _pendingKeys.remove(error.requestOptions.extra['idemFingerprint']);
+        }
         if (error.response?.statusCode == 401 && !error.requestOptions.path.contains('/auth/refresh')) {
           try {
             final refresh = await _storage.read(key: 'refresh_token');
