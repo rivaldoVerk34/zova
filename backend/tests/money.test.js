@@ -49,3 +49,16 @@ test('cadeau : debite les pieces et credite le createur', async () => {
   assert.equal((await one('SELECT balance::int AS b FROM coin_balances WHERE user_id=$1', [fan])).b, 90);
   assert.equal((await wallet(creator)).p, 28);
 });
+
+test('idempotence : deux requetes simultanees, une seule execution', async () => {
+  const { requireIdempotency } = await import('../src/middleware/idempotency.js');
+  const id = await user('i'); let runs = 0;
+  const call = () => new Promise((done, fail) => {
+    const req = { headers: { 'idempotency-key': `key-${run}` }, user: { id }, method: 'POST', originalUrl: '/x' };
+    const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json() { done(this.statusCode); return this; } };
+    requireIdempotency(req, res, (e) => { if (e) return fail(e); runs++; setTimeout(() => res.json({ ok: true }), 50); });
+  });
+  assert.deepEqual((await Promise.all([call(), call()])).sort(), [200, 409]);
+  assert.equal(await call(), 200);
+  assert.equal(runs, 1);
+});
