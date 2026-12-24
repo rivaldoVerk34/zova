@@ -63,7 +63,16 @@ export const db = {
     if (ctx?.client) {
       // Déjà dans une transaction RLS ouverte par le middleware : on réutilise le même client,
       // pas de nouveau BEGIN/COMMIT imbriqué.
-      return fn(ctx.client);
+      const sp = `sp_${Math.random().toString(36).slice(2, 10)}`;
+      await ctx.client.query(`SAVEPOINT ${sp}`);
+      try {
+        const result = await fn(ctx.client);
+        await ctx.client.query(`RELEASE SAVEPOINT ${sp}`);
+        return result;
+      } catch (err) {
+        await ctx.client.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+        throw err;
+      }
     }
     const client = await pool.connect();
     try {
