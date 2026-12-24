@@ -27,7 +27,6 @@ export async function tryRuleBasedReply(user, message, context = null) {
       `• **Solde disponible :** ${bal} ${curr}\n` +
       `• **Statut Compte :** ${isVip ? '👑 Membre VIP Gold' : 'Standard'}\n\n` +
       `**Options de Retrait disponibles :**\n` +
-      `• **Retrait Express (< 60 secondes ⚡) :** Virement instantané vers Wave, Orange Money ou MTN MoMo (frais : ${isVip ? '1,0%' : '3,5%'}).\n` +
       `• **Retrait Standard (24h) :** Frais réduits de ${isVip ? '0% (Gratuit VIP)' : '1,5%'}.\n\n` +
       `Que souhaitez-vous faire ?\n` +
       `[ACTION:/wallet|💳 Accéder à mon Portefeuille]`;
@@ -50,7 +49,7 @@ export async function tryRuleBasedReply(user, message, context = null) {
 
     return `📦 **Vos Commandes & Livraisons :**\n\n` +
       `Vous n'avez pas de commande en cours enregistrée sur ce compte.\n` +
-      `Toutes les commandes passées sur ZOVA bénéficient de notre **Garantie Zéro Risque** avec fonds bloqués sous séquestre jusqu'à la livraison complète.\n\n` +
+      `Toutes les commandes passées sur ZOVA bénéficient de notre **protection par séquestre** avec fonds bloqués sous séquestre jusqu'à la livraison complète.\n\n` +
       `[ACTION:/flash-sales|⚡ Découvrir les Ventes Flash]`;
   }
 
@@ -63,8 +62,8 @@ export async function tryRuleBasedReply(user, message, context = null) {
     }
 
     return `🚀 **ZOVA Promote — Boostez votre Visibilité :**${extra}\n\n` +
-      `Propulsez vos vidéos en tête du flux *Pour Toi* avec notre algorithme prioritaire à reach garanti :\n` +
-      `• **Starter (2 000 FCFA) :** 2 500 vues réelles garanties\n` +
+      `Propulsez vos vidéos en tête du flux *Pour Toi* :\n` +
+      `• **Starter (2 000 FCFA) :** 2 500 vues visées\n` +
       `• **Booster Populaire (5 000 FCFA) :** 7 000 vues ciblées\n` +
       `• **Viral (10 000 FCFA) :** 15 000 vues massives\n` +
       `• **VIP Entreprise (25 000 FCFA) :** 40 000 vues prioritaires\n\n` +
@@ -78,7 +77,6 @@ export async function tryRuleBasedReply(user, message, context = null) {
     return `👑 **Club VIP Gold ZOVA :**\n\n` +
       (isVip ? `✨ Vous êtes actuellement membre VIP Gold actif ! Félicitations !\n\n` : `Passez au niveau supérieur pour 4 990 FCFA/mois (ou 49 900 FCFA/an) :\n\n`) +
       `• **0% de frais** sur tous vos retraits standard vers Mobile Money\n` +
-      `• **1,0% seulement** sur les retraits Express (< 60s) au lieu de 3,5%\n` +
       `• **10% de réduction permanente** sur toutes vos campagnes ZOVA Promote\n` +
       `• **Badge Doré Officiel** affiché fièrement sur votre profil et vos vidéos\n` +
       `• **50 à 600 Coins bonus** crédités chaque mois pour envoyer des cadeaux en direct\n\n` +
@@ -136,7 +134,7 @@ export async function tryRuleBasedReply(user, message, context = null) {
       `ZOVA est la plateforme de social commerce numéro 1 conçue pour maximiser vos ventes :\n` +
       `• **Seulement 5% de commission** sur les ventes réussies (bien inférieur aux places de marché traditionnelles)\n` +
       `• **Vendez directement dans vos vidéos et en Live** en taguant vos produits\n` +
-      `• **Paiements garantis :** Aucun risque d'impayé, l'argent est bloqué par séquestre avant expédition\n` +
+      `• **Paiements garantis :** l'argent est bloqué par séquestre avant expédition\n` +
       `• **Logistique simplifiée :** Réseau de Points Relais Quartier partout en ville\n\n` +
       `[ACTION:/product/add|➕ Mettre en Vente un Produit]`;
   }
@@ -156,7 +154,7 @@ export async function tryRuleBasedReply(user, message, context = null) {
     const name = user.username ? `@${user.username}` : 'cher membre';
     return `👋 **Bonjour ${name} ! Je suis votre Copilote IA ZOVA.**\n\n` +
       `Je suis disponible 24h/24 pour propulser votre expérience sur ZOVA et répondre à **absolument toutes vos questions** :\n\n` +
-      `• 💳 **Finances :** Solde, dépôts Mobile Money, retraits Express < 60s\n` +
+      `• 💳 **Finances :** Solde, dépôts Mobile Money\n` +
       `• 📦 **E-Commerce :** Suivi de commandes, protection séquestre, ventes flash\n` +
       `• 🚀 **Croissance :** Sponsorisation vidéo ZOVA Promote, Live Battles PK\n` +
       `• 👑 **Privilèges :** Club VIP Gold, badge officiel vérifié\n` +

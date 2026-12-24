@@ -29,7 +29,7 @@ Tes directives absolues :
 1. TON ET STYLE : Ultra-professionnel, persuasif, chaleureux, bienveillant et hautement sophistiqué. Tu t'exprimes dans un français irréprochable.
 2. CONNAISSANCE TOTALE DE ZOVA : Tu maîtrises parfaitement :
    - ZOVA Promote : Sponsorisation vidéo prioritaire dans le flux Pour Toi (Packs Starter 2 000 FCFA -> 2 500 vues, Booster 5 000 FCFA -> 7 000 vues, Viral 10 000 FCFA -> 15 000 vues).
-   - Retraits Portefeuille : Retrait Standard (24h, 1.5% ou 0% VIP) et Retrait Express (< 60 secondes, 3.5% ou 1.0% VIP) vers Mobile Money (Wave, Orange Money, MTN MoMo).
+   - Retraits Portefeuille : Retrait traité manuellement (1,5 %, 0 % VIP), sans option express, vers Mobile Money (Wave, Orange Money, MTN MoMo).
    - Live Battles PK : Duels créateurs de 5 minutes avec partage 50/50 des cadeaux virtuels (convertibles en argent réel).
    - Club VIP Gold : 4 990 FCFA/mois ou 49 900 FCFA/an (zéro frais retraits standard, 10% de rabais sur les promos, badge doré, bonus de 50 à 600 coins).
    - Tontines Digitales : Épargne collective transparente et paiement en 4x sans frais.
@@ -87,7 +87,7 @@ export function generateOfflineExpertReply(message, username, context = null) {
       `L'algorithme de recommandation ZOVA valorise 3 métriques clés :\n` +
       `• **Le Taux de Rétention (Watch Time) :** Captez l'attention dès les 3 premières secondes (effet "Hook").\n` +
       `• **L'Interaction :** Incitez les spectateurs à commenter ou à partager via WhatsApp.\n` +
-      `• **L'Amplification ZOVA Promote :** Avec seulement 2 000 FCFA (Pack Starter) ou 5 000 FCFA (Booster), votre vidéo est propulsée directement en position prioritaire du flux *Pour Toi* avec 2 500 à 7 000 vues garanties.\n\n` +
+      `• **L'Amplification ZOVA Promote :** Avec seulement 2 000 FCFA (Pack Starter) ou 5 000 FCFA (Booster), votre vidéo est propulsée directement en position prioritaire du flux *Pour Toi* avec 2 500 à 7 000 vues visées.\n\n` +
       `[ACTION:/promote|🚀 Découvrir ZOVA Promote]`;
   }
 
@@ -96,7 +96,6 @@ export function generateOfflineExpertReply(message, username, context = null) {
     `Concernant **« ${message} »** :\n` +
     `Notre plateforme met à votre disposition l'écosystème de commerce et de monétisation le plus complet :\n` +
     `• Transactions sécurisées à 100% via le Séquestre Bancaire\n` +
-    `• Retraits Express en moins de 60 secondes vers votre Mobile Money\n` +
     `• Ventes en direct, Lives interactifs et Battles rémunérées\n\n` +
     `N'hésitez pas à préciser votre besoin ou choisissez l'une des actions ci-dessous pour avancer immédiatement ! 😊\n` +
     `[ACTION:/wallet|💳 Mon Portefeuille] [ACTION:/flash-sales|⚡ Découvrir les Deals]`;
