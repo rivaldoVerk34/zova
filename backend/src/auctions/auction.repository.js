@@ -176,8 +176,8 @@ export async function closeAuctionWithOrder(auction, product) {
     const commissionAmount = +(Number(auction.current_price) * commissionRate).toFixed(2);
     if (commissionAmount > 0) {
       await trx.query(
-        `INSERT INTO platform_revenues (source_type, source_id, amount_fcfa, description)
-         VALUES ('auction_commission', $1, $2, $3)`,
+        `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+         VALUES ('auction_commission', $1, $2, 'XOF', jsonb_build_object('description', $3::text))`,
         [
           order.rows[0].id,
           commissionAmount,

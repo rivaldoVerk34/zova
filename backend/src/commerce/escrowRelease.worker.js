@@ -1,18 +1,18 @@
-import * as commerceRepo from './commerce.repository.js';
+import { findReleasableHolds, releaseSystem } from './escrowRelease.js';
 
 const CHECK_INTERVAL = 60 * 60 * 1000; // toutes les heures — pas besoin de la fréquence des enchères (60s)
 
 async function releaseExpiredEscrows() {
-  const holds = await commerceRepo.findExpiredEscrowHolds();
+  const holds = await findReleasableHolds();
   if (holds.length === 0) return;
 
   let released = 0;
   for (const hold of holds) {
-    const result = await commerceRepo.releaseEscrowSystem(hold.id);
+    const result = await releaseSystem(hold.id);
     if (result.released) released++;
   }
 
-  console.log(`💰 Escrow auto-release : ${released}/${holds.length} fonds libérés (7j sans confirmation)`);
+  console.log(`💰 Escrow auto-release : ${released}/${holds.length} fonds libérés (livraison sans litige)`);
 }
 
 export function startEscrowReleaseWorker() {

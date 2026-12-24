@@ -1,3 +1,4 @@
+import * as escrow from './escrowRelease.js';
 import * as commerceRepo from './commerce.repository.js';
 import { uploadProductImageToCloudinary } from './productImage.gateway.js';
 import {
@@ -227,7 +228,7 @@ export async function cancelOrder(orderId, buyerId) {
 }
 
 export async function confirmReceipt(orderId, buyerId) {
-  const result = await commerceRepo.releaseEscrow(orderId, buyerId);
+  const result = await escrow.releaseByBuyer(orderId, buyerId);
   if (!result.found) throw new NotFoundError('Commande ou séquestre introuvable');
   if (!result.released) {
     throw new AppError(`Fonds déjà ${result.status === 'released' ? 'libérés' : result.status}`, 400, 'ESCROW_NOT_HELD');
@@ -257,7 +258,7 @@ export async function generateEscrowQr(holdId, sellerId) {
 }
 
 export async function verifyEscrowQrScan(qrToken, buyerId) {
-  const result = await commerceRepo.verifyAndReleaseQrToken(qrToken, buyerId);
+  const result = await escrow.releaseByQr(qrToken, buyerId);
   if (!result.found) throw new NotFoundError('Jeton QR invalide');
   if (!result.released) {
     const messages = {
@@ -274,7 +275,7 @@ export async function resolveDispute(holdId, decision, adminId) {
   if (!['refund', 'release'].includes(decision)) {
     throw new ValidationError("decision doit être 'refund' ou 'release'");
   }
-  const result = await commerceRepo.resolveDispute(holdId, decision, adminId);
+  const result = await escrow.resolveDispute(holdId, decision, adminId);
   if (!result.found) throw new NotFoundError('Litige introuvable ou déjà résolu');
   return result;
 }

@@ -27,8 +27,8 @@ export async function subscribeGold(sellerId) {
     );
     // Revenue plateforme
     await client.query(
-      `INSERT INTO platform_revenues (source_type, source_id, amount_fcfa, description)
-       VALUES ('seller_gold_sub', $1, $2, 'Abonnement Vendeur Certifié Or')`,
+      `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+       VALUES ('seller_gold_sub', $1, $2, 'XOF', jsonb_build_object('description', 'Abonnement Vendeur Certifié Or'::text))`,
       [sub.rows[0].id, GOLD_PRICE]
     );
     // Badge: marquer le user comme vendeur certifié

@@ -3,7 +3,6 @@ import { body, validationResult } from 'express-validator';
 import { authenticate }           from '../middleware/authenticate.js';
 import * as commerceController    from './commerce.controller.js';
 import { handleVisualSearch }     from './visualSearch.controller.js';
-import * as escrowQrController    from './escrowQr.controller.js';
 import { uploadImages } from './productImage.gateway.js';
 
 const router   = Router();
@@ -108,7 +107,5 @@ router.get('/flash-sales', commerceController.listFlashSales);
 router.post('/flash-sales', authenticate, commerceController.createFlashSale);
 
 // ── SÉQUESTRE P2P QR CODE ──────────────────────────────────────
-router.post('/escrow/generate-qr', authenticate, escrowQrController.generateQr);
-router.post('/escrow/verify-scan', authenticate, escrowQrController.verifyScan);
 
 export default router;

@@ -50,9 +50,9 @@ export async function sendSuperChat(senderId, liveId, { message, coinAmount }) {
 
     // Revenus plateforme
     await client.query(
-      `INSERT INTO platform_revenues (source_type, source_id, amount_fcfa, description)
-       VALUES ('super_chat', $1, $2, 'Super-Chat 30% plateforme')`,
-      [sc.rows[0].id, platformShare]
+      `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
+       VALUES ('super_chat', $1, $2, 'XOF', $3)`,
+      [sc.rows[0].id, platformShare, JSON.stringify({ rate: 0.30, liveId, senderId })]
     );
 
     return {
