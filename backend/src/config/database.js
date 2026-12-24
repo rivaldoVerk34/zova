@@ -58,6 +58,7 @@ export const db = {
     if (ctx?.client) return ctx.client.query(text, params);
     return readPool.query(text, params);
   },
+  systemTransaction: (fn) => requestContext.exit(() => db.transaction(fn)),
   transaction: async (fn) => {
     const ctx = requestContext.getStore();
     if (ctx?.client) {

@@ -182,7 +182,7 @@ export async function findActiveGiftById(giftId) {
 }
 
 export async function processGiftTransaction({ streamId, senderId, recipientId, giftId, quantity, totalCoins, creatorEarnings, systemMessage, systemMetadata }) {
-  return db.transaction(async (client) => {
+  return db.systemTransaction(async (client) => {
     const balance = await client.query(
       `SELECT balance FROM coin_balances WHERE user_id = $1 FOR UPDATE`,
       [senderId]

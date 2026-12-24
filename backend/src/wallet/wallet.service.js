@@ -116,7 +116,7 @@ export async function requestWithdrawal(userId, { amount, method, isExpress = fa
   if (!idempotencyKey) throw new ValidationError("En-tête d'idempotence requis");
   if (!method) throw new ValidationError('Méthode de paiement requise');
 
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const account = await lockAccount(trx, userId, cur);
 
     const userRes = await trx.query(`SELECT is_premium, premium_until FROM users WHERE id = $1`, [userId]);

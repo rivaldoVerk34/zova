@@ -128,7 +128,7 @@ async function refundHoldCore(trx, hold, { reason, fromStatuses, note, actorId =
 
 // ── Acheteur ────────────────────────────────────────────────────────────
 export async function releaseByBuyer(orderId, buyerId) {
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const { rows } = await trx.query(
       `SELECT * FROM escrow_holds WHERE order_id = $1 AND buyer_id = $2 FOR UPDATE`,
       [orderId, buyerId]
@@ -157,7 +157,7 @@ export async function findReleasableHolds() {
 }
 
 export async function releaseSystem(holdId) {
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const { rows } = await trx.query(
       `SELECT eh.* FROM escrow_holds eh JOIN orders o ON o.id = eh.order_id
        WHERE eh.id = $1 AND eh.status = 'held' AND o.delivered_at IS NOT NULL
@@ -186,7 +186,7 @@ export async function findUnshippedHolds() {
 }
 
 export async function refundUnshipped(holdId) {
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const { rows } = await trx.query(
       `SELECT eh.* FROM escrow_holds eh JOIN orders o ON o.id = eh.order_id
        WHERE eh.id = $1 AND eh.status = 'held' AND o.shipped_at IS NULL AND o.delivered_at IS NULL
@@ -239,7 +239,7 @@ export async function generateQrToken(holdId, sellerId) {
 }
 
 export async function releaseByQr(qrToken, buyerId) {
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const { rows } = await trx.query(`SELECT * FROM escrow_holds WHERE qr_token = $1 FOR UPDATE`, [qrToken]);
     const hold = rows[0];
     if (!hold) return { found: false };
@@ -264,7 +264,7 @@ export async function resolveDispute(holdId, decision, adminId) {
     err.code = 'INVALID_DECISION';
     throw err;
   }
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const { rows } = await trx.query(
       `SELECT * FROM escrow_holds WHERE id = $1 AND status = 'disputed' FOR UPDATE`,
       [holdId]
@@ -290,7 +290,7 @@ export async function resolveDispute(holdId, decision, adminId) {
 
 /** Une fois l'argent réellement rendu à l'acheteur (hors système) : clôture. */
 export async function completeRefund(holdId, adminId, gatewayRef = null) {
-  return db.transaction(async (trx) => {
+  return db.systemTransaction(async (trx) => {
     const { rows } = await trx.query(
       `UPDATE escrow_holds SET status = 'refunded', updated_at = NOW()
        WHERE id = $1 AND status = 'refund_pending' RETURNING id, order_id`,
