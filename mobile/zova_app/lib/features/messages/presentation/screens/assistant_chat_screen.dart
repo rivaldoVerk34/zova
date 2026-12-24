@@ -50,15 +50,8 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
 
   static const _welcomeMsg = {
     'role': 'assistant',
-    'content': '👋 **Bonjour ! Je suis votre Copilote IA ZOVA.**\n\n'
-        'Connecté en direct à votre compte, je vous accompagne avec une intelligence sur-mesure :\n\n'
-        '• 💳 **Finances & Retraits :** Solde en temps réel, retraits Express < 60s, dépôts Mobile Money\n'
-        '• 📦 **Commandes & Séquestre :** Suivi en direct et garantie zéro risque\n'
-        '• 🚀 **Croissance :** Booster vos vidéos avec ZOVA Promote\n'
-        '• 👑 **Club VIP Gold :** Retraits gratuits, badge doré et bonus mensuels\n'
-        '• ⚔️ **Live Battles PK :** Duels et monétisation 50/50 des cadeaux\n'
-        '• 💡 **Conseils Stratégiques :** Produits rentables, copywriting et négociation\n\n'
-        'Posez-moi n\'importe quelle question ! 😊\n'
+    'content': '👋 **Bonjour ! Je suis l’assistant ZOVA.**\n\n'
+        'Je peux vous orienter vers votre portefeuille, vos commandes et les ventes flash.\n\n'
         '[ACTION:/wallet|💳 Mon Portefeuille] [ACTION:/flash-sales|⚡ Ventes Flash]',
     'created_at': '',
   };
@@ -169,15 +162,13 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
   String _getFallbackReply(String msg) {
     final lower = msg.toLowerCase();
     if (lower.contains('solde') || lower.contains('retrait') || lower.contains('argent') || lower.contains('wallet')) {
-      return '💳 **Gestion de votre Portefeuille ZOVA :**\n\n'
-          'Consultez votre solde en temps réel et effectuez des retraits instantanés vers Wave, Orange Money ou MTN MoMo.\n\n'
-          '• **Retrait Express (< 60s ⚡) :** 3,5% de frais (1,0% pour VIP Gold)\n'
-          '• **Retrait Standard (24h) :** 1,5% de frais (0% Gratuit VIP)\n\n'
+      return '💳 **Votre portefeuille ZOVA :**\n\n'
+          'Les retraits vers Mobile Money sont traités manuellement. Frais : 1,5 % (gratuit VIP Gold).\n\n'
           '[ACTION:/wallet|💳 Accéder à mon Portefeuille]';
     }
     if (lower.contains('promote') || lower.contains('boost') || lower.contains('vue') || lower.contains('visib')) {
       return '🚀 **ZOVA Promote — Propulsez vos vidéos :**\n\n'
-          'Atteignez des milliers de nouveaux clients potentiels grâce à nos forfaits avec reach garanti dans le flux Pour Toi :\n'
+          'Atteignez des milliers de nouveaux clients potentiels grâce à nos forfaits dans le flux Pour Toi :\n'
           '• Starter (2 000 FCFA) : 2 500 vues\n'
           '• Booster Populaire (5 000 FCFA) : 7 000 vues\n'
           '• Viral (10 000 FCFA) : 15 000 vues\n\n'
@@ -190,12 +181,10 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen>
     }
     if (lower.contains('commande') || lower.contains('colis') || lower.contains('livr')) {
       return '📦 **Protection Séquestre & Suivi de Commande :**\n\n'
-          'Toutes vos commandes sont 100% garanties par ZOVA : le vendeur n\'est crédité que lorsque vous confirmez la bonne réception de votre article.\n\n'
+          'Le vendeur est payé quand vous confirmez la réception, ou automatiquement 7 jours après une livraison sans litige.\n\n'
           '[ACTION:/orders|📦 Mes Commandes]';
     }
-    return '🤖 **Copilote IA ZOVA :**\n\n'
-        'J\'ai bien pris en compte votre message concernant "$msg".\n\n'
-        'Toutes les fonctionnalités de commerce social, retraits Express, ventes flash et sponsorisation vidéo sont actives en direct pour vous accompagner vers le succès ! 😊\n\n'
+    return '🤖 Je n’ai pas pu traiter votre question pour le moment. Voici les raccourcis utiles.\n\n'
         '[ACTION:/wallet|💳 Mon Portefeuille] [ACTION:/flash-sales|⚡ Ventes Flash]';
   }
 
