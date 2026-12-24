@@ -217,7 +217,7 @@ export async function processGiftTransaction({ streamId, senderId, recipientId, 
     `, [creatorEarnings, streamId]);
 
     // Enregistrer la part plateforme (50% de la valeur des cadeaux) dans platform_revenues
-    const platformRevenueXof = totalCoins * Number(process.env.COIN_NET_VALUE_FCFA || 4) - creatorEarnings; // 1 coin = 10 FCFA
+    const platformRevenueXof = totalCoins * Number(process.env.COIN_NET_VALUE_FCFA || 4) - creatorEarnings;
     if (platformRevenueXof > 0) {
       await client.query(
         `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)
