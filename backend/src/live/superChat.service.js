@@ -1,7 +1,7 @@
 import { db } from '../config/database.js';
 import { ValidationError } from '../core/errors/AppError.js';
 
-const COIN_VALUE_FCFA = 10; // 1 ZOVA Coin = 10 FCFA
+const COIN_VALUE_FCFA = Number(process.env.COIN_NET_VALUE_FCFA || 4); // valeur nette provisoire
 // Hôte 70 % (arrondi à la pièce inférieure), plateforme : le reste
 
 export async function sendSuperChat(senderId, liveId, { message, coinAmount }) {

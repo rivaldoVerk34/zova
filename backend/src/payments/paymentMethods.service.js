@@ -1,3 +1,4 @@
+import { requestWithdrawal as walletWithdraw } from '../wallet/wallet.service.js';
 import * as methodsRepo from './paymentMethods.repository.js';
 import { toPaymentMethodDTO, toWalletDTO, toTransactionDTO } from './paymentMethods.mapper.js';
 import { AppError, NotFoundError, ValidationError } from '../core/errors/AppError.js';
@@ -70,33 +71,12 @@ export async function listTransactions(userId, query) {
   };
 }
 
-export async function requestWithdrawal(userId, { amount, paymentMethodId, isExpress = false }) {
-  // Filtre UX rapide seulement — évite d'ouvrir une transaction pour un cas évident.
-  // La vraie protection contre deux retraits simultanés est le verrou de ligne +
-  // revérification DANS processWithdrawal (repository), pas ce check-ci.
-  const wallet = await methodsRepo.findRawWallet(userId);
-  if (!wallet || parseFloat(wallet.available_balance) < parseFloat(amount)) {
-    throw new ValidationError('Solde insuffisant');
-  }
-
+export async function requestWithdrawal(userId, { amount, paymentMethodId, isExpress = false, idempotencyKey }) {
+  if (isExpress === true || isExpress === 'true') throw new ValidationError('Le retrait express n\'est pas encore disponible');
   const method = await methodsRepo.findMethodById(paymentMethodId, userId);
   if (!method) throw new NotFoundError('Méthode de paiement introuvable');
-
-  const result = await methodsRepo.processWithdrawal(
-    userId,
-    wallet.id,
-    amount,
-    wallet.currency_code,
-    method,
-    Boolean(isExpress)
-  );
-
-  return {
-    amount,
-    currencyCode: wallet.currency_code,
-    isExpress: Boolean(isExpress),
-    ...result,
-  };
+  const r = await walletWithdraw(userId, { amount, method, idempotencyKey });
+  return { amount: r.grossAmount, currencyCode: r.currency, isExpress: false, netPayout: r.netPayout, feeAmount: r.feeAmount };
 }
 
 export async function listCoinPackages() {

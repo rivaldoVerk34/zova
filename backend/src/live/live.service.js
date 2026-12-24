@@ -95,7 +95,7 @@ export async function sendGift(streamId, sender, { giftId, quantity }) {
   if (!gift) throw new NotFoundError('Cadeau introuvable');
 
   const totalCoins = gift.coin_cost * quantity;
-  const creatorEarnings = (totalCoins * gift.creator_revenue_pct / 100) * 0.01;
+  const creatorEarnings = Math.floor((totalCoins * gift.creator_revenue_pct) / 100) * Number(process.env.COIN_NET_VALUE_FCFA || 4); // valeur nette par coin (provisoire)
 
   await liveRepo.processGiftTransaction({
     streamId,

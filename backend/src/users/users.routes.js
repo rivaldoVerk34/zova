@@ -225,7 +225,7 @@ router.get('/me/stats', authenticate, async (req, res, next) => {
         p.total_likes::int, p.total_views::int, p.total_sales, p.total_revenue::float8, p.creator_score::float8,
         (SELECT COUNT(*) FROM orders WHERE seller_id = $1 AND status = 'delivered') as completed_orders,
         (SELECT COUNT(*) FROM orders WHERE seller_id = $1 AND status = 'pending')   as pending_orders,
-        (SELECT COALESCE(available_balance,0) FROM creator_wallets WHERE user_id = $1) as wallet_balance,
+        (SELECT COALESCE(available_balance,0) FROM (SELECT id, user_id, balance AS available_balance, pending_balance, total_earned, total_withdrawn, currency AS currency_code, updated_at FROM wallet_balances WHERE currency = 'XOF') w WHERE user_id = $1) as wallet_balance,
         (SELECT balance FROM coin_balances WHERE user_id = $1) as coin_balance
       FROM user_profiles p WHERE p.user_id = $1
     `, [req.user.id]);

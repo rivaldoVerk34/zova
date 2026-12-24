@@ -49,13 +49,13 @@ export async function deleteMethod(id, userId) {
 export async function findWallet(userId) {
   const { rows } = await db.query(`
     SELECT available_balance, pending_balance, total_earned, total_withdrawn, currency_code, updated_at
-    FROM creator_wallets WHERE user_id = $1
+    FROM (SELECT id, user_id, balance AS available_balance, pending_balance, total_earned, total_withdrawn, currency AS currency_code, updated_at FROM wallet_balances WHERE currency = 'XOF') w WHERE user_id = $1
   `, [userId]);
   return rows[0] || null;
 }
 
 export async function findRawWallet(userId) {
-  const { rows } = await db.query(`SELECT * FROM creator_wallets WHERE user_id = $1`, [userId]);
+  const { rows } = await db.query(`SELECT * FROM (SELECT id, user_id, balance AS available_balance, pending_balance, total_earned, total_withdrawn, currency AS currency_code, updated_at FROM wallet_balances WHERE currency = 'XOF') w WHERE user_id = $1`, [userId]);
   return rows[0] || null;
 }
 
@@ -101,7 +101,7 @@ export async function findMethodById(id, userId) {
 export async function processWithdrawal(userId, walletId, amount, currencyCode, method, isExpress = false) {
   return db.transaction(async (trx) => {
     const { rows } = await trx.query(
-      `SELECT available_balance FROM creator_wallets WHERE user_id = $1 FOR UPDATE`,
+      `SELECT available_balance FROM (SELECT id, user_id, balance AS available_balance, pending_balance, total_earned, total_withdrawn, currency AS currency_code, updated_at FROM wallet_balances WHERE currency = 'XOF') w WHERE user_id = $1 FOR UPDATE`,
       [userId]
     );
     if (!rows[0] || parseFloat(rows[0].available_balance) < parseFloat(amount)) {

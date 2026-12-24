@@ -1,3 +1,4 @@
+import { creditPending } from '../wallet/wallet.service.js';
 import { db } from '../config/database.js';
 import { redis } from '../config/redis.js';
 
@@ -198,19 +199,17 @@ export async function processGiftTransaction({ streamId, senderId, recipientId, 
       WHERE user_id = $2
     `, [totalCoins, senderId]);
 
-    await client.query(`
+    const giftTx = await client.query(`
       INSERT INTO gift_transactions (stream_id, sender_id, recipient_id, gift_id, quantity, total_coins, creator_earnings)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id
     `, [streamId, senderId, recipientId, giftId, quantity, totalCoins, creatorEarnings]);
 
-    await client.query(`
-      INSERT INTO creator_wallets (user_id, pending_balance, total_earned)
-      VALUES ($1, $2, $2)
-      ON CONFLICT (user_id) DO UPDATE
-      SET pending_balance = creator_wallets.pending_balance + $2,
-          total_earned    = creator_wallets.total_earned    + $2,
-          updated_at      = NOW()
-    `, [recipientId, creatorEarnings]);
+    if (creatorEarnings > 0) {
+      await creditPending(client, recipientId, creatorEarnings, {
+        currency: 'XOF', entryType: 'live_gift', refType: 'gift', refId: giftTx.rows[0].id,
+        idempotencyKey: `gift:${giftTx.rows[0].id}`, earned: true,
+      });
+    }
 
     await client.query(`
       UPDATE live_streams SET gifts_revenue = gifts_revenue + $1, total_revenue = total_revenue + $1
@@ -218,7 +217,7 @@ export async function processGiftTransaction({ streamId, senderId, recipientId, 
     `, [creatorEarnings, streamId]);
 
     // Enregistrer la part plateforme (50% de la valeur des cadeaux) dans platform_revenues
-    const platformRevenueXof = Math.round((totalCoins * 0.5) * 10); // 1 coin = 10 FCFA
+    const platformRevenueXof = totalCoins * Number(process.env.COIN_NET_VALUE_FCFA || 4) - creatorEarnings; // 1 coin = 10 FCFA
     if (platformRevenueXof > 0) {
       await client.query(
         `INSERT INTO platform_revenues (source_type, source_id, amount, currency, metadata)

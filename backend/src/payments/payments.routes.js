@@ -50,7 +50,7 @@ router.get('/wallet/transactions', authenticate, methodsController.listTransacti
 
 router.post('/wallet/withdraw', authenticate, rateLimiter.payment, requireIdempotency,
   [
-    body('amount').isFloat({ min: 5 }).withMessage('Montant minimum 5$'),
+    body('amount').isFloat({ gt: 0 }).withMessage('Montant invalide'),
     body('paymentMethodId').isUUID().withMessage('Méthode de paiement requise'),
   ],
   validate,
