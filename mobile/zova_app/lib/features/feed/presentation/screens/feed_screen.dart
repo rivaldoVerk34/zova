@@ -1,3 +1,4 @@
+import '../widgets/moderation_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -823,6 +824,7 @@ class _VideoCardState extends ConsumerState<_VideoCard> with SingleTickerProvide
                 },
               ),
 
+            ModerationButton(video: widget.video),
             _SideAction(
               child: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 24),
               label: _muted ? 'Muet' : 'Son', onTap: _toggleMute),

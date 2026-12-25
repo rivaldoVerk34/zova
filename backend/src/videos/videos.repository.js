@@ -141,7 +141,7 @@ export async function findTrending(limit = 20, offset = 0) {
       v.id, v.title, v.thumbnail_url, v.video_url, v.hls_url,
       v.views_count::int, v.likes_count::int, v.duration_ms::int,
       v.hashtags, v.published_at,
-      u.username AS creator_username, u.display_name AS creator_name,
+      u.id AS creator_id, u.username AS creator_username, u.display_name AS creator_name,
       u.avatar_url AS creator_avatar, u.is_verified AS creator_verified
     FROM videos v
     JOIN users u ON u.id = v.creator_id
@@ -158,7 +158,7 @@ export async function findExplore({ hashtag, search, limit, offset }) {
       v.id, v.title, v.thumbnail_url, v.video_url, v.hls_url,
       v.views_count::int, v.likes_count::int, v.duration_ms::int,
       v.hashtags, v.published_at,
-      u.username AS creator_username, u.display_name AS creator_name,
+      u.id AS creator_id, u.username AS creator_username, u.display_name AS creator_name,
       u.avatar_url AS creator_avatar, u.is_verified AS creator_verified
     FROM videos v
     JOIN users u ON u.id = v.creator_id
@@ -237,7 +237,7 @@ export async function findVideosByCreator(creatorId, limit, offset) {
   const { rows } = await db.query(`
     SELECT v.id, v.title, v.thumbnail_url, v.video_url, v.hls_url,
            v.views_count, v.likes_count, v.duration_ms, v.published_at,
-           u.username AS creator_username, u.display_name AS creator_name,
+           u.id AS creator_id, u.username AS creator_username, u.display_name AS creator_name,
            u.avatar_url AS creator_avatar, u.is_verified AS creator_verified
     FROM videos v
     JOIN users u ON u.id = v.creator_id
@@ -291,4 +291,13 @@ export async function findMusicLibrary(limit = 50) {
     LIMIT $1
   `, [limit]);
   return rows;
+}
+
+// Masque les vidéos des comptes bloqués, dans les deux sens.
+export async function withoutBlocked(userId, videos) {
+  const { rows } = await db.query(
+    `SELECT CASE WHEN blocker_id = $1 THEN blocked_id ELSE blocker_id END AS id
+     FROM blocks WHERE blocker_id = $1 OR blocked_id = $1`, [userId]);
+  const hidden = new Set(rows.map((r) => r.id));
+  return videos.filter((v) => !hidden.has(v.creator_id ?? v.creator?.id));
 }

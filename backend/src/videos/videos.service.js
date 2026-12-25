@@ -63,7 +63,12 @@ export async function publishVideo(videoId, userId, data) {
 
 const FEED_PAGE_SIZE = 20;
 
-export async function getFeed(userId, page, limit = FEED_PAGE_SIZE) {
+export async function getFeed(userId, page, limit) {
+  const result = await buildFeed(userId, page, limit);
+  return { ...result, data: await videosRepo.withoutBlocked(userId, result.data) };
+}
+
+async function buildFeed(userId, page, limit = FEED_PAGE_SIZE) {
   const offset = (page - 1) * limit;
   const cacheKey = `feed:${userId}:${page}:${limit}`;
 

@@ -11,6 +11,7 @@ export function toVideoCardDTO(v) {
     hashtags: v.hashtags,
     publishedAt: v.published_at,
     creator: {
+      id: v.creator_id,
       username: v.creator_username,
       displayName: v.creator_name,
       avatarUrl: v.creator_avatar,
@@ -38,6 +39,7 @@ export function toVideoDetailDTO(v) {
     createdAt: v.created_at,
     publishedAt: v.published_at,
     creator: {
+      id: v.creator_id,
       username: v.creator_username,
       displayName: v.creator_name,
       avatarUrl: v.creator_avatar,
