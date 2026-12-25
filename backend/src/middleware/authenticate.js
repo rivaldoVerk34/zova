@@ -37,3 +37,8 @@ export async function authenticate(req, res, next) {
   // sur la connexion utilisée par db.query() pour cette requête précise.
   await openRlsContextForRequest(decoded.id, decoded.role, req, res, next);
 }
+
+// Identifie l'utilisateur s'il est connecté, sans l'exiger (pages publiques).
+export function optionalAuth(req, res, next) {
+  return req.headers.authorization || req.cookies?.access_token ? authenticate(req, res, next) : next();
+}

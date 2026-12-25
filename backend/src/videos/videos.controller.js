@@ -1,3 +1,4 @@
+import { withoutBlocked } from './videos.repository.js';
 import * as videosService from './videos.service.js';
 import { rewardWatchCoins } from './watchReward.service.js';
 import { ok, created } from '../core/http/respond.js';
@@ -40,13 +41,13 @@ export async function listTrending(req, res, next) {
   try {
     const page = parseInt(req.query.page || 1);
     const limit = Math.min(parseInt(req.query.limit || 20), 20);
-    ok(res, await videosService.listTrending(page, limit));
+    ok(res, await hideBlocked(req, await videosService.listTrending(page, limit)));
   } catch (err) { next(err); }
 }
 
 export async function listExplore(req, res, next) {
   try {
-    const result = await videosService.listExplore(req.query);
+    const result = await hideBlocked(req, await videosService.listExplore(req.query));
     res.json({ success: true, ...result });
   } catch (err) { next(err); }
 }
@@ -107,4 +108,11 @@ export async function listMusicLibrary(req, res, next) {
   try {
     ok(res, await videosService.listMusicLibrary());
   } catch (err) { next(err); }
+}
+
+async function hideBlocked(req, result) {
+  if (!req.user) return result;
+  if (Array.isArray(result)) return withoutBlocked(req.user.id, result);
+  if (!Array.isArray(result?.data)) throw new Error('Format de liste inattendu');
+  return { ...result, data: await withoutBlocked(req.user.id, result.data) };
 }

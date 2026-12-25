@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
-import { authenticate } from '../middleware/authenticate.js';
+import { authenticate, optionalAuth } from '../middleware/authenticate.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
 import { upload as uploadMiddleware } from './cloudinary.gateway.js';
 import * as videosController from './videos.controller.js';
@@ -27,8 +27,8 @@ router.patch('/:id/publish', authenticate,
 );
 
 router.get('/feed', authenticate, videosController.getFeed);
-router.get('/trending', videosController.listTrending);
-router.get('/explore', videosController.listExplore);
+router.get('/trending', optionalAuth, videosController.listTrending);
+router.get('/explore', optionalAuth, videosController.listExplore);
 router.get('/hashtags/trending', videosController.listTrendingHashtags);
 router.get('/user/:username', videosController.listByUsername);
 router.get('/music/library', videosController.listMusicLibrary);
