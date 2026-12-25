@@ -35,6 +35,7 @@ import charitiesRoutes    from './charities/charities.routes.js';
 import impactRoutes         from './impact/impact.routes.js';
 import groupOrdersRoutes  from './group_orders/group_orders.routes.js';
 import productsRoutes     from './routes/products.js';
+import reportsRoutes from './routes/reports.js';
 import categoriesRoutes from './routes/categories.js';
 import adminRoutes        from './admin/admin.routes.js';
 import subscriptionRoutes from './subscriptions/subscriptions.routes.js';
@@ -237,6 +238,7 @@ app.get('/health', (_req, res) => res.json({
 app.use('/api/v1/auth',          authRoutes);
 app.use('/api/v1/users',         userRoutes);
 app.use('/api/v1/videos',        videoRoutes);
+app.use('/api/v1/reports', reportsRoutes);
 app.use('/api/v1/commerce',      commerceRoutes);
 app.use('/api/v1/auctions',       auctionRoutes);
 app.use('/api/v1/trust',          trustRoutes);

@@ -242,14 +242,19 @@ router.post('/me/delete', authenticate,
       const { rows } = await db.query(`SELECT password_hash FROM users WHERE id = $1`, [req.user.id]);
       const valid = await bcrypt.compare(req.body.password, rows[0].password_hash);
       if (!valid) return res.status(400).json({ success: false, error: { message: 'Mot de passe incorrect' } });
+      const { rows: [open] } = await db.query(`SELECT
+        (SELECT COALESCE(SUM(balance + pending_balance),0) FROM wallet_balances WHERE user_id = $1) > 0
+        OR EXISTS (SELECT 1 FROM escrow_holds WHERE (buyer_id = $1 OR seller_id = $1) AND status IN ('held','disputed','refund_pending'))
+        OR EXISTS (SELECT 1 FROM payouts WHERE creator_id = $1 AND status = 'pending') AS money`, [req.user.id]);
+      if (open.money) return res.status(409).json({ success: false, error: { message: 'Retirez votre solde et terminez vos commandes avant de supprimer le compte' } });
       await db.transaction(async (trx) => {
-        await trx.query(`UPDATE users SET deleted_at=NOW(), status='deleted', email=NULL, phone_number=NULL WHERE id=$1`, [req.user.id]);
+        await trx.query(`UPDATE users SET deleted_at=NOW(), status='deleted', email='deleted+' || id || '@deleted.invalid', phone_number=NULL WHERE id=$1`, [req.user.id]);
         await trx.query(`UPDATE auth_sessions SET is_active=FALSE WHERE user_id=$1`, [req.user.id]);
         await trx.query(`INSERT INTO data_deletion_requests (user_id,status) VALUES ($1,'pending')`, [req.user.id]);
         await trx.query(`INSERT INTO audit_logs (user_id,action,entity_type,entity_id) VALUES ($1,'user.delete_requested','user',$1)`, [req.user.id]);
       });
       await redis.del(`session:${req.user.id}`);
-      res.json({ success: true, message: 'Compte supprimé. Données effacées sous 30 jours (RGPD).' });
+      res.json({ success: true, message: 'Compte désactivé. Votre demande de suppression des données est enregistrée.' });
     } catch (err) { next(err); }
   }
 );
